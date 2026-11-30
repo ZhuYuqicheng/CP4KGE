@@ -1,7 +1,7 @@
 # UnKGE: the models of UnKGCP in LibKGE
 
 UnKGCP (Zhu, Wu et al., "Certainty in Uncertainty: Reasoning over Uncertain Knowledge
-Graphs with Statistical Guarantees", EMNLP 2025, [arXiv:2510.24754](https://arxiv.org/abs/2510.24754))
+Graphs with Statistical Guarantees", [EMNLP 2025](https://aclanthology.org/2025.emnlp-main.441/))
 predicts intervals for the confidence of triples of uncertain knowledge graphs, with
 models of three uncertain KGE methods. This folder makes the authors' trained models
 usable by `kgcp`: it converts them into LibKGE models, which `kgcp.LibKGE` loads like any

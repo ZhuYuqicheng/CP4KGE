@@ -238,7 +238,8 @@ coverage is 0.90 too. With Softmax, the sets are small on WN18 and FB15k (1.1 to
 ### Intervals for uncertain knowledge graphs
 
 In an uncertain knowledge graph (CN15k, NL27k, PPI5k), each triple has a confidence in
-[0, 1]. With the models of UnKGCP (Zhu, Wu et al., EMNLP 2025), converted to LibKGE in
+[0, 1]. With the models of UnKGCP (Zhu, Wu et al.,
+[EMNLP 2025](https://aclanthology.org/2025.emnlp-main.441/)), converted to LibKGE in
 [third_party/unkge](third_party/unkge/README.md) and downloaded as
 [above](#trained-models):
 
