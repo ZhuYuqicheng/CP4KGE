@@ -60,7 +60,7 @@
   async function compute() {
     const mine = ++ticket;
     const data = await UI.model(state.key);
-    if (mine !== ticket) return false;
+    if (!data || mine !== ticket) return false;
     if (!scores.has(state.key)) scores.set(state.key, KGCP.scores(data, "softmax"));
     const S = scores.get(state.key);
     const pooled = {};

@@ -98,7 +98,7 @@
     const mine = ++ticket;
     const key = `sets-${state.dataset}-${state.model}`;
     const data = await UI.model(key);
-    if (mine !== ticket) return;
+    if (!data || mine !== ticket) return;
     const id = `${key}/${state.score}`;
     if (!cache.has(id)) cache.set(id, KGCP.scores(data, state.score, { seed: 0 }));
     const S = cache.get(id);
