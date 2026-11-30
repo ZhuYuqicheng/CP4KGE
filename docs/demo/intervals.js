@@ -68,7 +68,7 @@
   async function compute() {
     const mine = ++ticket;
     const data = await UI.model(`intervals-${state.dataset}-${state.model}`);
-    if (mine !== ticket) return false;
+    if (!data || mine !== ticket) return false;
     const split = KGCP.split(data.N, state.seed);
     const methods = {};
     for (const name of ["absolute", "entropy"]) {

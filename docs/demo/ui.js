@@ -237,8 +237,28 @@ const UI = (() => {
 
   // ---------------------------------------------------------------- loading
 
+  /* A message at the bottom of the window, for a failure that would otherwise leave the
+     page silently showing the previous model; notify() without text removes it. */
+  let notice = null;
+  function notify(text) {
+    if (!text) {
+      if (notice) notice.hidden = true;
+      return;
+    }
+    if (!notice) {
+      const message = h("span", {});
+      const dismiss = h("button", { type: "button", class: "quiet", text: "Dismiss", onclick: () => notify() });
+      notice = h("div", { class: "notice", role: "alert" }, message, dismiss);
+      document.body.append(notice);
+    }
+    notice.firstChild.textContent = text;
+    notice.hidden = false;
+  }
+
   const loading = new Map();
-  /* The model file `key` (data/<key>.js), loaded once. */
+  /* The model file `key` (data/<key>.js), loaded once. A file that could not be loaded
+     (the server or the connection is gone) is reported to the reader, and the next call
+     tries again. */
   function load(key) {
     const have = window.KGCP_DATA && window.KGCP_DATA[key];
     if (have) return Promise.resolve(have);
@@ -247,8 +267,16 @@ const UI = (() => {
         key,
         new Promise((resolve, reject) => {
           const script = h("script", { src: `data/${key}.js` });
-          script.onload = () => resolve(window.KGCP_DATA[key]);
-          script.onerror = () => reject(new Error(`could not load data/${key}.js`));
+          script.onload = () => {
+            notify();
+            resolve(window.KGCP_DATA[key]);
+          };
+          script.onerror = () => {
+            script.remove();
+            loading.delete(key);
+            notify(`Could not load the model file data/${key}.js, so the page still shows the previous model. Check the connection, then choose the model again.`);
+            reject(new Error(`could not load data/${key}.js`));
+          };
           document.head.append(script);
         }),
       );
@@ -256,10 +284,12 @@ const UI = (() => {
     return loading.get(key);
   }
   const parsed = new Map();
-  /* The parsed model file: KGCP.loadSets or KGCP.loadIntervals of it. */
+  /* The parsed model file: KGCP.loadSets or KGCP.loadIntervals of it; null if the file
+     could not be loaded (load has told the reader). */
   async function model(key) {
     if (!parsed.has(key)) {
-      const raw = await load(key);
+      const raw = await load(key).catch(() => null);
+      if (!raw) return null;
       parsed.set(key, raw.kind === "sets" ? KGCP.loadSets(raw) : KGCP.loadIntervals(raw));
     }
     return parsed.get(key);

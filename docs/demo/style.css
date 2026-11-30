@@ -302,6 +302,18 @@ td.num, th.num { text-align: right; font-family: var(--font-data); font-variant-
 .tooltip b { font-weight: 650; }
 .tooltip .dim { opacity: 0.72; }
 
+/* ---------------------------------------------------------------- notice */
+.notice {
+  position: fixed; z-index: 40; left: 50%; bottom: 16px; transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px)); padding: 10px 12px 10px 14px;
+  display: flex; align-items: center; gap: 12px;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--rule); border-left: 4px solid var(--bad); border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgba(16, 20, 27, 0.18);
+  font-size: 0.88rem; line-height: 1.4;
+}
+.notice button { flex: none; }
+
 /* ------------------------------------------------------------------ code */
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 pre.code {

@@ -137,7 +137,14 @@
     const grades = [];
     for (const entry of [...index.sets, ...index.intervals]) {
       button.textContent = `Checking ${entry.key}…`;
-      const result = grade(await UI.load(entry.key));
+      const raw = await UI.load(entry.key).catch(() => null);
+      if (!raw) {
+        // UI.load has told the reader; the button checks again from the first file
+        button.textContent = "Check all model files";
+        button.disabled = false;
+        return;
+      }
+      const result = grade(raw);
       grades.push(result);
       const worst = result.worst < 1e-6 ? "< 0.000001" : number(result.worst, 4);
       const name = `${UI.label(entry.dataset)} · ${UI.label(entry.model)}`;
