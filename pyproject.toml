@@ -3,6 +3,8 @@ name = "kgcp"
 version = "0.1.0"
 description = "Conformal prediction for knowledge graph embeddings."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Yuqicheng Zhu" }]
 requires-python = ">=3.10"
 # kgcp itself needs only PyTorch: it calibrates the logits (or confidences) of any model.
@@ -63,7 +65,7 @@ packages = ["src/kgcp"]
 # Without this list, the source distribution would hold every file of the repository that
 # .gitignore does not name: results, notebooks, third_party/, local drafts.
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/README.md"]
+include = ["/src", "/tests", "/README.md", "/LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
