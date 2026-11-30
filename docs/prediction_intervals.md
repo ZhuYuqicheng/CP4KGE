@@ -4,8 +4,8 @@ In an uncertain knowledge graph, every triple (h, r, t) has a confidence c ∈ [
 a model predicts it: M. Conformal prediction turns this point prediction into an interval
 that contains the true confidence with probability at least 1 − α. This is the task of
 UnKGCP (Zhu, Wu et al., "Certainty in Uncertainty: Reasoning over Uncertain Knowledge
-Graphs with Statistical Guarantees", EMNLP 2025,
-[arXiv:2510.24754](https://arxiv.org/abs/2510.24754)). This document describes the method
+Graphs with Statistical Guarantees",
+[EMNLP 2025](https://aclanthology.org/2025.emnlp-main.441/)). This document describes the method
 in `kgcp`, the protocol and the results for the paper's models: UKGE, PASSLEAF and BEUrRE
 on CN15k, NL27k and PPI5k, converted to LibKGE in
 [third_party/unkge](../third_party/unkge/README.md). For usage, see the
