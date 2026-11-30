@@ -20,7 +20,11 @@ five (seeds 0–4) are kept, as kgcp evaluates 5 models per model and dataset el
 
 **Status:** the 60 models of seeds 0–4 converted and verified (see
 [Verification](#verification)), in `models/unkgcp/<dataset>-<model>/seed<N>.pt` (843 MB,
-git-ignored). Their conformal prediction intervals:
+git-ignored). They are on Hugging Face, in
+[Yuqicheng/KGCP-KGE-Checkpoints](https://huggingface.co/Yuqicheng/KGCP-KGE-Checkpoints)
+(download: [Trained models](../../README.md#trained-models)), so the conversion in
+[Steps](#steps) need not be repeated to use them: only the first two steps, which get the
+datasets. Their conformal prediction intervals:
 [docs/prediction_intervals.md](../../docs/prediction_intervals.md).
 
 ## Layout

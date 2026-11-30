@@ -73,19 +73,25 @@ older, point uv at a matching [PyTorch index](https://docs.astral.sh/uv/guides/i
 
 ## Trained models
 
-The 5 models (seeds 1–5) of each tuned configuration in [KGE results](#kge-results),
-for DistMult, ComplEx and RESCAL on Nations, UMLS and Kinship, are on Hugging Face:
-[Yuqicheng/KGCP-KGE-Checkpoints](https://huggingface.co/Yuqicheng/KGCP-KGE-Checkpoints)
-(31 MB). Download them into `models/`, which is git-ignored:
+The trained models are on Hugging Face:
+[Yuqicheng/KGCP-KGE-Checkpoints](https://huggingface.co/Yuqicheng/KGCP-KGE-Checkpoints).
+Download them into `models/`, which is git-ignored:
 
 ```bash
+# the 5 models (seeds 1–5) of each tuned configuration in "KGE results": DistMult,
+# ComplEx and RESCAL on Nations, UMLS and Kinship (31 MB)
 uvx --from huggingface_hub hf download Yuqicheng/KGCP-KGE-Checkpoints \
-    --include "models/*" --local-dir .
+    --include "models/*" --exclude "models/unkgcp/*" --local-dir .
+
+# the 60 models of uncertain knowledge graphs (843 MB): UKGE, PASSLEAF and BEUrRE on
+# CN15k, NL27k and PPI5k, seeds 0–4, converted in third_party/unkge
+uvx --from huggingface_hub hf download Yuqicheng/KGCP-KGE-Checkpoints \
+    --include "models/unkgcp/*" --local-dir .
 ```
 
 Keep `--include`: without it, the model card of the Hugging Face repository overwrites
-this README. `--include "models/umls-*"` downloads the models of one dataset. One
-folder per pair:
+this README. `--include "models/umls-*"` downloads the models of one dataset. For the
+tuned models, one folder per pair:
 
 ```
 models/<dataset>-<model>/
@@ -218,7 +224,8 @@ coverage is 0.90 too. With Softmax, the sets are small on WN18 and FB15k (1.1 to
 
 In an uncertain knowledge graph (CN15k, NL27k, PPI5k), each triple has a confidence in
 [0, 1]. With the models of UnKGCP (Zhu, Wu et al., EMNLP 2025), converted to LibKGE in
-[third_party/unkge](third_party/unkge/README.md):
+[third_party/unkge](third_party/unkge/README.md) and downloaded as
+[above](#trained-models):
 
 ```python
 model = kgcp.LibKGE("models/unkgcp/nl27k-beurre/seed0.pt")
