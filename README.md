@@ -23,8 +23,9 @@ GitHub Pages).
 src/kgcp/             conformal prediction library
 cloud/                hyperparameter tuning on cloud GPUs (Modal)
 configs/              training configurations (tuned ones: see docs/)
-models/               trained models of the tuned configurations (downloaded, git-ignored)
-docs/                 conformal prediction and hyperparameter tuning: protocols, results
+models/               trained models (downloaded, git-ignored): see "Trained models"
+docs/                 conformal prediction and hyperparameter tuning: protocols, results;
+                      LibKGE's published models: sources, checks
 docs/demo/            the interactive demo page (static; data from scripts/export_demo.py)
 notebooks/            Jupyter notebooks: a guide to kgcp and investigations
 results/              conformal prediction and tuning results
@@ -114,6 +115,19 @@ from `config.yaml` on other hardware gives similar, not identical models. To reb
 ```bash
 uv run scripts/tune.py export --models distmult complex rescal
 ```
+
+### LibKGE's published models
+
+The experiments on FB15k-237, WN18RR, FB15k and WN18 use the 24 models that LibKGE's
+authors published: RESCAL, TransE, DistMult, ComplEx, ConvE and RotatE, one model per
+dataset. They are not redistributed here: download them from LibKGE's server into
+`models/libkge/` (3.1 GB) with the commands in
+[docs/libkge_models.md](docs/libkge_models.md), which also check the files against their
+SHA-256 checksums. `kgcp.LibKGE("models/libkge/wnrr-complex.pt")` loads them as they are,
+with the datasets of `uv run scripts/download_data.py fb15k-237 wnrr fb15k wn18`. The
+same page records how the models were trained and what was checked: 21 of the 24
+reproduce the test metrics that LibKGE reports to within 0.0015, and all 24 the validation
+MRR stored in their checkpoints.
 
 ## Conformal prediction
 
@@ -213,7 +227,8 @@ model accuracy), reproduced with
 uv run scripts/conformal.py  # the tuned models in models/
 ```
 
-On the four standard benchmarks, with the 24 KGE models published by LibKGE's authors,
+On the four standard benchmarks, with the
+[24 KGE models published by LibKGE's authors](#libkges-published-models),
 coverage is 0.90 too. With Softmax, the sets are small on WN18 and FB15k (1.1 to 1.2 and
 19 to 46 entities for five of the six models), but large on their harder versions:
 3,900 to 21,800 of the 40,943 entities on WN18RR, 240 to 310 of the 14,541 on FB15k-237.
