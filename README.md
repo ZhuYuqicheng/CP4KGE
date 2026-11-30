@@ -339,3 +339,17 @@ LibKGE is vendored without its git history. All changes against upstream 9bca31f
 Training was tested on CPU, Apple MPS and CUDA (an NVIDIA T4 on Modal, see
 [cloud/](cloud/)). Not yet verified: the hyperparameter search extras with current Ax
 releases.
+
+## License
+
+The code of this repository is released under the [MIT License](LICENSE), as are the
+trained models on Hugging Face. Two parts keep the terms of their sources:
+
+- **LibKGE** in `third_party/libkge/` has its own MIT license,
+  [third_party/libkge/LICENSE](third_party/libkge/LICENSE), which the license of this
+  repository does not replace.
+- **Datasets** are not covered by the MIT License. The scripts download them from their
+  sources. The demo page holds excerpts of six of them in `docs/demo/data/` (names of
+  entities and relations, test queries and test triples): Nations, UMLS and Kinship
+  (Kok and Domingos, 2007), NL27k (NELL), CN15k (ConceptNet, CC BY-SA 4.0) and PPI5k
+  (STRING, CC BY 4.0). These excerpts stay under the licenses of their sources.
