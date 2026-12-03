@@ -47,5 +47,12 @@ def test_benchmark_is_current(export):
 
 def test_page_loads_every_data_file():
     page = (ROOT / "docs" / "demo" / "index.html").read_text()
-    loaded = set(re.findall(r'<script src="data/([\w-]+)\.js">', page))
+    loaded = set(re.findall(r'<script src="data/([\w-]+)\.js[?"]', page))
     assert loaded == {file.stem for file in DATA.glob("*.js")}
+
+
+def test_page_addresses_its_files_by_their_content(export):
+    """A changed style or script needs a new address, or a browser cache serves the old
+    file to the new page."""
+    page = export.PAGE.read_text()
+    assert export.stamped(page) == page, "run: uv run scripts/export_demo.py --stamp"

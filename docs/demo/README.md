@@ -82,8 +82,19 @@ for the current code and results, so a change that alters them is noticed.
 python3 -m http.server 8766 --directory docs
 ```
 
-serves the page at `http://localhost:8766/demo/`. Browsers cache the scripts and styles:
-reload without the cache after a change.
+serves the page at `http://localhost:8766/demo/`.
+
+Browsers cache styles and scripts, and an old script under a new page stops the page. So
+`index.html` addresses each of them with a hash of its content (`?v=...`): a changed file
+has a new address. After changing a style, a script or a data file, stamp the page again
+(`tests/test_demo.py` checks that it is current); the export does it too:
+
+```bash
+uv run scripts/export_demo.py --stamp
+```
+
+Until its scripts have run, the page shows nothing of the stage; if one of them fails, it
+shows a note instead.
 
 With `?still` in the address, every screen appears as it ends, without the steps in
 between. Readers whose system asks for reduced motion get the page this way.

@@ -1158,3 +1158,5 @@ STORY.scroll({
     before = k;
   },
 });
+
+document.documentElement.classList.remove("loading"); // every script ran: show the stage

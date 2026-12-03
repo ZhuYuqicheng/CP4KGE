@@ -538,5 +538,9 @@ body:not([data-step="0"]) .hint { opacity: 0; }
 .still *, .still *::before, .still *::after { transition-duration: .01ms !important; transition-delay: 0s !important; }
 .still .hint::after { animation: none; }
 
-/* without JavaScript nothing is drawn: say so */
-.noscript { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 0 10vw; background: var(--bg); text-align: center; line-height: 1.6; }
+/* Until every script has run (scenes.js then removes .loading), nothing of the stage is
+   shown: without JavaScript, or if a script fails, a note stands in its place. */
+.loading .stage, .loading .pips, .loading .hint { visibility: hidden; }
+.notice { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 0 10vw; background: var(--bg); text-align: center; line-height: 1.6; }
+.notice span { max-width: 34em; }
+.notice[hidden] { display: none; }

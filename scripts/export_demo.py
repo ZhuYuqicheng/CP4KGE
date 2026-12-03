@@ -13,6 +13,12 @@ in JavaScript. This script writes the two files of docs/demo/data/:
   odd rows are tested), for every nonconformity score. The page's engine recomputes them
   to check its JavaScript against kgcp.
 - benchmark.js: the benchmark table of the page, from results/conformal/.
+
+It then stamps the page: the address of every style and script in docs/demo/index.html
+ends in ?v=<hash of the file>, so that a changed file has a new address and no browser
+cache serves the old one. After a change of the page's styles or scripts alone:
+
+    uv run scripts/export_demo.py --stamp
 """
 
 from __future__ import annotations
@@ -20,7 +26,9 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import hashlib
 import json
+import re
 from pathlib import Path
 from statistics import fmean
 
@@ -29,7 +37,8 @@ import torch
 import kgcp
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "docs" / "demo" / "data"
+PAGE = ROOT / "docs" / "demo" / "index.html"
+OUT = PAGE.parent / "data"
 MODEL = ROOT / "models" / "umls-transe" / "seed1.pt"
 
 SCORES = {
@@ -127,6 +136,18 @@ def benchmark(alpha: float = 0.1) -> dict:
     return {"alpha": alpha, "datasets": datasets}
 
 
+def stamped(page: str) -> str:
+    """The page with ?v=<hash of the file> at the address of every style and script that it
+    loads from its own folder."""
+
+    def stamp(match: re.Match) -> str:
+        digest = hashlib.sha256((PAGE.parent / match["path"]).read_bytes()).hexdigest()[:8]
+        return f'{match["attribute"]}="{match["path"]}?v={digest}"'
+
+    local = r'(?P<attribute>href|src)="(?P<path>[\w./-]+\.(?:css|js))(?:\?v=[0-9a-f]+)?"'
+    return re.sub(local, stamp, page)
+
+
 def write(key: str, value: dict) -> int:
     """docs/demo/data/<key>.js, which registers the value under KGCP_DATA[key]."""
     text = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
@@ -147,14 +168,22 @@ def main() -> None:
         help="the LibKGE model to export (default: models/umls-transe/seed1.pt); after a "
         "retraining, runs/umls-transe/checkpoint_best.pt",
     )
+    parser.add_argument(
+        "--stamp",
+        action="store_true",
+        help="only stamp the addresses in the page, without exporting the data again",
+    )
     args = parser.parse_args()
-    OUT.mkdir(parents=True, exist_ok=True)
-    sets = export_sets(args.checkpoint)
-    key = f"sets-{sets['dataset']}-{sets['model']}"
-    size = write(key, sets)
-    print(f"{key}: {size / 1024:.0f} KiB, {len(sets['reference'])} reference results")
-    size = write("benchmark", benchmark())
-    print(f"benchmark: {size / 1024:.1f} KiB")
+    if not args.stamp:
+        OUT.mkdir(parents=True, exist_ok=True)
+        sets = export_sets(args.checkpoint)
+        key = f"sets-{sets['dataset']}-{sets['model']}"
+        size = write(key, sets)
+        print(f"{key}: {size / 1024:.0f} KiB, {len(sets['reference'])} reference results")
+        size = write("benchmark", benchmark())
+        print(f"benchmark: {size / 1024:.1f} KiB")
+    PAGE.write_text(stamped(PAGE.read_text()))
+    print(f"{PAGE.relative_to(ROOT)}: addresses stamped")
 
 
 if __name__ == "__main__":
