@@ -1,69 +1,125 @@
-# The KGCP demo page
+# The demo page
 
-An interactive page that shows how the three methods of `kgcp` work, on the outputs of
-real models: answer sets (split conformal prediction), guarantees per relation
-(Mondrian CP and CondKGCP) and intervals for uncertain knowledge graphs (UnKGCP).
+A page that explains conformal prediction for knowledge graph embeddings step by step, on
+the outputs of a real model (TransE on UMLS). It is live at
+<https://zhuyuqicheng.github.io/CP4KGE/>. The reader scrolls through 19 screens:
 
-Open `index.html` in a browser: the page needs no server, no build step and no network.
+| Screens | Content |
+|---|---|
+| 00 | the title, with a drawing of what the library does: from a knowledge graph over the ranking of a KGE model to a prediction set |
+| 01 to 03 | a knowledge graph, its embedding, and link prediction as a ranking |
+| 04, 05 | the problem: a ranking looks the same whether its first answer is right or wrong |
+| 06 to 08 | probability calibration, and what it needs: an assumed form, i.i.d. data, infinitely many samples, and false triples that a knowledge graph does not have |
+| 09 to 11 | conformal prediction: from a ranking to a prediction set, and its coverage guarantee |
+| 12 | the size of a prediction set as the uncertainty of a query |
+| 13 to 15 | the two steps: calibration finds a threshold, set construction applies it |
+| 16 to 18 | the library: its components, backends and benchmark, and its use in code |
+
+To run it locally, open `index.html` in a browser: the page needs no server, no build
+step and no network.
 It loads no fonts, scripts or styles from other sites.
 
-## What it computes
-
-No model runs in the browser. The page loads what a model predicted for its test queries
-and repeats the calibration of `kgcp` in JavaScript, so that every control (the coverage
-target, the score, the predictor, the calibration split) recomputes the result at once.
+## Files
 
 | File | Content |
 |---|---|
-| `index.html`, `style.css` | the page |
-| `engine.js` | the conformal prediction of `src/kgcp` in JavaScript: scores, split and Mondrian CP, CondKGCP, `MergedRelations`, intervals, metrics |
-| `ui.js` | drawing, animation, tooltips, table views, loading of the model files |
-| `hero.js`, `how.js`, `playground.js`, `conditional.js`, `intervals.js`, `use.js` | one file per section of the page |
-| `data/*.js` | the models' outputs, written by `scripts/export_demo.py` |
+| `index.html` | the page: the text of the screens |
+| `story.css` | its styles |
+| `engine.js` | the conformal prediction of `src/kgcp` in JavaScript: the six nonconformity scores, split conformal prediction, metrics |
+| `story.js` | the numbers of the story, computed with the engine from the model file; the scroll driver |
+| `scenes.js` | the figures and their animations, one module per part of the story |
+| `data/sets-umls-transe.js` | what the model predicted, written by `scripts/export_demo.py` |
+| `data/benchmark.js` | the benchmark table of screen 17, written by the same script from `results/conformal/` |
 
-## The models
+## What it computes
 
-`uv run scripts/export_demo.py` writes `data/`, in a few seconds, from the trained models
-in `models/` (see the [README](../../README.md#trained-models)) and `models/unkgcp/` (see
-[third_party/unkge](../../third_party/unkge/README.md)):
+No model runs in the browser. The page loads the scores that the model gave every
+candidate of the 1,322 test queries of UMLS, and computes its numbers from them when it
+opens: the rankings, the prediction sets (with the Softmax score, at 90% unless the reader
+moves the coverage level of screen 11), coverage and set size over 100 random calibration
+splits, calibration on only 10 or 100 queries, and Platt scaling on randomly generated
+negatives. Two things are not computed in the browser: the benchmark table, which comes
+from `results/conformal/`, and the counts in the text of screens 16 to 18.
 
-- **answer sets:** seed 1 of the tuned DistMult, ComplEx and RESCAL on Nations and UMLS,
-  and of ComplEx on Kinship. For every test query, the logits of all candidates as 16-bit
-  floats, with the known answers of train and valid filtered out; and the L1 distances of
-  the relation embeddings.
-- **intervals:** seed 0 of UKGE, PASSLEAF and BEUrRE on NL27k, CN15k and PPI5k. The
-  predicted and the true confidence of 6,000 of the test triples.
-- `index.js` lists the files and holds the benchmark results that the page shows as they
-  are in `results/conformal/libkge/` (CondKGCP against split and Mondrian CP on WN18 and
-  FB15k).
+## The model
+
+`uv run scripts/export_demo.py` writes `data/` from `models/umls-transe/seed1.pt`: for
+every test query, the scores of all candidates as 16-bit floats, with the known answers of
+train and valid filtered out. The model is a TransE trained with
+[configs/umls-transe.yaml](../../configs/umls-transe.yaml). It is not one of the tuned
+models: it uses the Euclidean norm, so that the distances that the page draws are the
+distances of the model. To train it again and export the new checkpoint:
+
+```bash
+uv run scripts/download_data.py umls
+uv run kge start configs/umls-transe.yaml --folder runs/umls-transe --job.device cpu
+uv run scripts/export_demo.py --checkpoint runs/umls-transe/checkpoint_best.pt
+```
+
+A retrained model is similar, not identical, so the numbers of the page change slightly.
 
 ## Checked against kgcp
 
-Each model file holds metrics that `kgcp` itself computed from the exported numbers, for
-fixed calibration splits (even rows calibrate, odd rows are tested), several scores,
-predictors and coverage targets: 402 results in all. The page recomputes them with
-`engine.js` and reports the outcome at its end ("Check all model files"):
+The model file holds 12 reference results: the metrics that `kgcp` itself computed from
+the exported numbers for a fixed calibration split (even rows calibrate, odd rows are
+tested), for each of the six scores at the coverage levels 90% and 80%. The engine
+recomputes them in the browser console:
 
-- 376 results are identical to six digits: all those of the Neg, MinMax, Softmax and
-  Rank scores, and all intervals.
-- 26 results of the APS and RAPS scores differ by up to 5%. These scores add up
-  probabilities, which `kgcp` does in 32-bit floats and JavaScript in 64-bit floats, so
-  candidates that tie near a sum of 1 can fall on the other side of a threshold. With
-  the sums computed in 64-bit floats on the Python side, all of them are identical too.
+```js
+KGCP.verify(KGCP_DATA["sets-umls-transe"])
+```
+
+- 10 results agree in every metric to nine digits.
+- APS and RAPS at 80% differ by less than 0.5%. These scores add up the probabilities of
+  the candidates ranked above. Candidates with equal scores, which 16-bit floats make
+  frequent, are ordered by their index in `engine.js` and in the order of `torch.sort` in
+  `kgcp`. With a stable sort on the Python side, the thresholds, coverage and set sizes are
+  identical.
 
 `tests/test_demo.py` checks that the files in `data/` are what the export script writes
-for the current code, so a change of `kgcp` that changes results is noticed here.
+for the current code and results, so a change that alters them is noticed.
+
+## Working on it
+
+```bash
+python3 -m http.server 8766 --directory docs/demo
+```
+
+serves the page at `http://localhost:8766/`.
+
+Browsers cache styles and scripts, and an old script under a new page stops the page. So
+`index.html` addresses each of them with a hash of its content (`?v=...`): a changed file
+has a new address. After changing a style, a script or a data file, stamp the page again
+(`tests/test_demo.py` checks that it is current); the export does it too:
+
+```bash
+uv run scripts/export_demo.py --stamp
+```
+
+Until its scripts have run, the page shows nothing of the stage; if one of them fails, it
+shows a note instead.
+
+With `?still` in the address, every screen appears as it ends, without the steps in
+between. Readers whose system asks for reduced motion get the page this way.
 
 ## Publishing it
 
-The page is static. To serve it with GitHub Pages, choose "Deploy from a branch", the
-branch `main` and the folder `/docs` in the repository's Pages settings: the page is then
-at `https://<user>.github.io/<repository>/demo/` (`docs/index.html` forwards there, and
-`docs/.nojekyll` serves the files as they are).
+The page is static: any web server can serve this folder. The live copy is the folder
+`CP4KGE/` of the repository
+[ZhuYuqicheng/ZhuYuqicheng.github.io](https://github.com/ZhuYuqicheng/ZhuYuqicheng.github.io),
+a GitHub Pages site that is published from its branch `main`. To publish a change, copy
+the files of the page into a clone of that repository (here next to this one), then commit
+and push there:
+
+```bash
+rsync -a --delete --exclude README.md --exclude .DS_Store docs/demo/ ../ZhuYuqicheng.github.io/CP4KGE/
+```
+
+GitHub Pages stays off in this repository: its own site would take the address
+`.../CP4KGE/` from that folder.
 
 ## Data
 
-The page shows names of entities and relations and test triples of the datasets: the
-test queries of Nations, UMLS and Kinship (Kok and Domingos, 2007), and 400 test triples
-each of NL27k (NELL), CN15k (ConceptNet, CC BY-SA 4.0) and PPI5k (STRING, CC BY 4.0), as
-released with UKGE (Chen et al., 2019).
+The page shows names of entities and relations, a few training triples and the test
+queries of UMLS (Kok and Domingos, 2007). The last screen links the repository and the
+trained models with the logos of GitHub and Hugging Face, which belong to them.

@@ -1,5 +1,7 @@
 # KGCP: conformal prediction for knowledge graph embeddings
 
+![cover](./cp4kge_cover.png)
+
 `kgcp` turns the scores of a trained knowledge graph embedding (KGE) model into answer sets that contain the true answer with a chosen
 probability (e.g. 90%). It loads models of [LibKGE](https://github.com/uma-pi1/kge)
 (vendored here, patched for recent PyTorch and Apple Silicon) and of
@@ -9,13 +11,15 @@ an interval that contains the true confidence with a chosen probability.
 
 ## Demo
 
-[docs/demo](docs/demo/) is an interactive page that shows how the three methods work, on
-the outputs of real models: open `docs/demo/index.html` in a browser. It animates split
-conformal prediction, CondKGCP and UnKGCP step by step, and recomputes answer sets and
-intervals as you change the coverage target, the score or the predictor. No model runs
-in the browser: the page repeats kgcp's calibration in JavaScript and checks itself
-against kgcp (see [docs/demo/README.md](docs/demo/README.md), also for publishing it with
-GitHub Pages).
+The [live demo](https://zhuyuqicheng.github.io/CP4KGE/) explains conformal prediction for
+knowledge graph embeddings step by step, on the outputs of a real model. In 19 screens it
+shows what a ranking leaves open, what probability calibration needs that a knowledge
+graph does not have, how calibration and set construction turn a ranking into a
+prediction set with a coverage guarantee, and what the library provides. No model runs in
+the browser: the page repeats kgcp's calibration in JavaScript on the exported scores of
+a TransE model, and can be checked against kgcp. Its source is [docs/demo](docs/demo/):
+to run it locally, open `docs/demo/index.html` in a browser (see
+[docs/demo/README.md](docs/demo/README.md)).
 
 ## Layout
 
@@ -26,7 +30,7 @@ configs/              training configurations (tuned ones: see docs/)
 models/               trained models (downloaded, git-ignored): see "Trained models"
 docs/                 conformal prediction and hyperparameter tuning: protocols, results;
                       LibKGE's published models: sources, checks
-docs/demo/            the interactive demo page (static; data from scripts/export_demo.py)
+docs/demo/            the demo page (static; data from scripts/export_demo.py)
 notebooks/            Jupyter notebooks: a guide to kgcp and investigations
 results/              conformal prediction and tuning results
 scripts/              dataset download, hyperparameter tuning, conformal experiments
@@ -372,7 +376,6 @@ trained models on Hugging Face. Two parts keep the terms of their sources:
   [third_party/libkge/LICENSE](third_party/libkge/LICENSE), which the license of this
   repository does not replace.
 - **Datasets** are not covered by the MIT License. The scripts download them from their
-  sources. The demo page holds excerpts of six of them in `docs/demo/data/` (names of
-  entities and relations, test queries and test triples): Nations, UMLS and Kinship
-  (Kok and Domingos, 2007), NL27k (NELL), CN15k (ConceptNet, CC BY-SA 4.0) and PPI5k
-  (STRING, CC BY 4.0). These excerpts stay under the licenses of their sources.
+  sources. The demo page holds an excerpt of one of them in `docs/demo/` (names of
+  entities and relations, a few training triples and the test queries of UMLS; Kok and
+  Domingos, 2007). This excerpt stays under the terms of its source.
