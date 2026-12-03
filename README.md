@@ -1,13 +1,26 @@
-# KGCP: conformal prediction for knowledge graph embeddings
+# CP4KGE: A Unified Library for Conformal Prediction on Knowledge Graph Embeddings
 
-![cover](./cp4kge_cover.png)
+![CP4KGE: a knowledge graph with a missing link, the ranking of a KGE model cut where the prediction set ends, and the prediction set with its true answer](./cp4kge_cover.png)
 
-`kgcp` turns the scores of a trained knowledge graph embedding (KGE) model into answer sets that contain the true answer with a chosen
-probability (e.g. 90%). It loads models of [LibKGE](https://github.com/uma-pi1/kge)
-(vendored here, patched for recent PyTorch and Apple Silicon) and of
-[PyKEEN](https://github.com/pykeen/pykeen); other pipelines can plug in their scores.
-For uncertain knowledge graphs, it turns a model's predicted confidence of a triple into
-an interval that contains the true confidence with a chosen probability.
+CP4KGE (Python module `kgcp`) turns the scores of a trained knowledge graph embedding
+(KGE) model into prediction sets that contain the true answer with a chosen probability
+(e.g. 90%). For uncertain knowledge graphs, it turns a model's predicted confidence of a
+triple into an interval that contains the true confidence with a chosen probability. It
+loads models of [LibKGE](https://github.com/uma-pi1/kge) (vendored here, patched for
+recent PyTorch and Apple Silicon) and of [PyKEEN](https://github.com/pykeen/pykeen);
+other pipelines can plug in their scores.
+
+CP4KGE unifies the conformal prediction methods for KGE models. Each method is a
+combination of interchangeable components (six nonconformity scores, four groupings of
+the queries and three conformal predictors), and all methods are evaluated under one
+protocol:
+
+| Method | Score | Grouping | Predictor | Paper |
+|---|---|---|---|---|
+| KGCP | any of six | marginal | `SplitConformal` | Zhu et al., [NAACL 2025](https://aclanthology.org/2025.naacl-long.32/) |
+| Mondrian CP | any of six | relation | `MondrianConformal` | Vovk et al., *Algorithmic Learning in a Random World*, 2005 |
+| CondKGCP | any of six | merged relations | `CondKGCP` | Zhu et al., [Findings of ACL 2025](https://aclanthology.org/2025.findings-acl.215/) |
+| UnKGCP | entropy residual | marginal | `SplitConformal` | Zhu, Wu et al., [EMNLP 2025](https://aclanthology.org/2025.emnlp-main.441/) |
 
 ## Demo
 
@@ -44,17 +57,17 @@ runs/                 training outputs (git-ignored)
 
 ## Install
 
-`kgcp` itself needs only PyTorch. To calibrate the scores of your own models, from any
+CP4KGE itself needs only PyTorch. To calibrate the scores of your own models, from any
 KGE pipeline (see [scores of another pipeline](#scores-of-another-pipeline)):
 
 ```bash
-pip install "kgcp @ git+https://github.com/ZhuYuqicheng/CP4KGE"
+pip install "cp4kge @ git+https://github.com/ZhuYuqicheng/CP4KGE"
 ```
 
 With the extra `pykeen`, it also installs PyKEEN, for [PyKEEN models](#pykeen-models):
 
 ```bash
-pip install "kgcp[pykeen] @ git+https://github.com/ZhuYuqicheng/CP4KGE"
+pip install "cp4kge[pykeen] @ git+https://github.com/ZhuYuqicheng/CP4KGE"
 ```
 
 To load LibKGE models, such as the [trained models](#trained-models) below, to train
@@ -79,18 +92,18 @@ older, point uv at a matching [PyTorch index](https://docs.astral.sh/uv/guides/i
 ## Trained models
 
 The trained models are on Hugging Face:
-[Yuqicheng/KGCP-KGE-Checkpoints](https://huggingface.co/Yuqicheng/KGCP-KGE-Checkpoints).
+[Yuqicheng/CP4KGE-models](https://huggingface.co/Yuqicheng/CP4KGE-models).
 Download them into `models/`, which is git-ignored:
 
 ```bash
 # the 5 models (seeds 1–5) of each tuned configuration in "KGE results": DistMult,
 # ComplEx and RESCAL on Nations, UMLS and Kinship (31 MB)
-uvx --from huggingface_hub hf download Yuqicheng/KGCP-KGE-Checkpoints \
+uvx --from huggingface_hub hf download Yuqicheng/CP4KGE-models \
     --include "models/*" --exclude "models/unkgcp/*" --local-dir .
 
 # the 60 models of uncertain knowledge graphs (843 MB): UKGE, PASSLEAF and BEUrRE on
 # CN15k, NL27k and PPI5k, seeds 0–4, converted in third_party/unkge
-uvx --from huggingface_hub hf download Yuqicheng/KGCP-KGE-Checkpoints \
+uvx --from huggingface_hub hf download Yuqicheng/CP4KGE-models \
     --include "models/unkgcp/*" --local-dir .
 ```
 
@@ -146,7 +159,7 @@ kg = model.kg  # splits and ids of the model's dataset
 queries = kgcp.Queries.from_triples(kg.split("test"))
 scores = kgcp.nonconformity(model, queries, kgcp.APS(), known=kg.known("train", "valid"))
 
-# calibrate on half of the test queries, predict answer sets for the other half
+# calibrate on half of the test queries, predict sets for the other half
 cal, test = scores.split(0.5)
 cp = kgcp.MondrianConformal(alpha=0.1, groups=kgcp.by_relation).calibrate(cal)
 sets = cp.predict(test)  # sets.mask: [queries, entities] bool
@@ -167,7 +180,7 @@ cp = kgcp.CondKGCP(alpha=0.1, groups=merged, gamma=0.01).calibrate(cal)
 
 `kgcp.PyKEEN` wraps a trained PyKEEN model and its dataset; everything else is the same
 as for `kgcp.LibKGE`. Nations ships with PyKEEN, so this runs after
-`pip install "kgcp[pykeen] @ ..."` alone, in about a minute on a laptop CPU:
+`pip install "cp4kge[pykeen] @ ..."` alone, in about a minute on a laptop CPU:
 
 ```python
 import kgcp
@@ -185,7 +198,7 @@ scores = kgcp.nonconformity(model, queries, kgcp.Softmax(), known=kg.known("trai
 cal, test = scores.split(0.5)
 sets = kgcp.SplitConformal(alpha=0.1).calibrate(cal).predict(test)
 kgcp.evaluate(sets, alpha=0.1)  # coverage, set size, per-relation coverage gaps, ...
-[kg.entities[e] for e in sets.mask[0].nonzero().flatten()]  # the answer set of a query
+[kg.entities[e] for e in sets.mask[0].nonzero().flatten()]  # the prediction set of a query
 ```
 
 `tests/test_pykeen.py` checks that the filtered ranks of these scores give the metrics of

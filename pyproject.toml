@@ -1,7 +1,7 @@
 [project]
-name = "kgcp"
+name = "cp4kge"
 version = "0.1.0"
-description = "Conformal prediction for knowledge graph embeddings."
+description = "A unified library for conformal prediction on knowledge graph embeddings."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -28,7 +28,7 @@ pykeen = ["pykeen>=1.10"]  # the PyKEEN backend: kgcp.PyKEEN
 
 [project.urls]
 Repository = "https://github.com/ZhuYuqicheng/CP4KGE"
-Models = "https://huggingface.co/Yuqicheng/KGCP-KGE-Checkpoints"
+Models = "https://huggingface.co/Yuqicheng/CP4KGE-models"
 
 [dependency-groups]
 dev = [

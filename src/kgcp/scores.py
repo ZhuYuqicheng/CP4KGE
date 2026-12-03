@@ -1,4 +1,4 @@
-"""Nonconformity scores of candidate answers, lower means more plausible; and answer sets.
+"""Nonconformity scores of candidate answers, lower means more plausible; and prediction sets.
 
 A score function maps a batch of logits [B, E] (higher = more plausible; -inf for
 filtered candidates) to nonconformity scores [B, E]. Randomized scores draw from the
@@ -160,13 +160,13 @@ class Scores(_Split):
         return torch.where(k < num_candidates, below, torch.inf)
 
     def predict(self, thresholds: Tensor) -> PredictionSets:
-        """The answer sets of the queries' score thresholds [n]."""
+        """The prediction sets of the queries' score thresholds [n]."""
         return PredictionSets(self, thresholds)
 
 
 @dataclass(frozen=True)
 class PredictionSets:
-    """Answer sets: the candidates whose score is at most their query's threshold."""
+    """Prediction sets: the candidates whose score is at most their query's threshold."""
 
     scores: Scores
     thresholds: Tensor  # [n]

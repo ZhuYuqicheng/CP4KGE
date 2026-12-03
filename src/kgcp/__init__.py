@@ -1,4 +1,4 @@
-"""Conformal prediction for knowledge graph embeddings: answer sets for link prediction
+"""Conformal prediction for knowledge graph embeddings: prediction sets for link prediction
 queries, and intervals for the confidences of triples of uncertain knowledge graphs."""
 
 from kgcp.backends import ConfidenceModel, KGEModel, LibKGE, PyKEEN

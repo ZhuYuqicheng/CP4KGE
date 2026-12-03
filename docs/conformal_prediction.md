@@ -1,6 +1,6 @@
 # Conformal prediction
 
-`kgcp` turns a KGE model's scores into answer sets with a coverage guarantee. For a
+CP4KGE (module `kgcp`) turns a KGE model's scores into prediction sets with a coverage guarantee. For a
 query (s, p, ?) or (?, p, o) and a miscoverage level α, it predicts a set of entities
 that contains the true answer with probability at least 1 − α. This document describes
 the method, the experimental protocol, and results for the tuned DistMult, ComplEx and
@@ -375,7 +375,7 @@ its average over the splits):
 
 | Setting | Value |
 |---|---|
-| Models | DistMult, ComplEx and RESCAL: the selected configuration of each dataset, 5 seeds (`models/<dataset>-<model>/seed{1..5}.pt`, from [Hugging Face](https://huggingface.co/Yuqicheng/KGCP-KGE-Checkpoints), see [trained models](../README.md#trained-models)) |
+| Models | DistMult, ComplEx and RESCAL: the selected configuration of each dataset, 5 seeds (`models/<dataset>-<model>/seed{1..5}.pt`, from [Hugging Face](https://huggingface.co/Yuqicheng/CP4KGE-models), see [trained models](../README.md#trained-models)) |
 | Calibration | random half of the test queries; evaluation on the other half |
 | Splits | 100 per seed, different for each seed and the same for the three models (500 per dataset and model) |
 | Filtering | train + valid |

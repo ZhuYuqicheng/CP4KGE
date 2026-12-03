@@ -129,7 +129,7 @@ probability of BEUrRE's boxes.
 M is clipped to [10⁻⁶, 1 − 10⁻⁶] for the entropy, as in the authors' code, so that
 H(M) > 0. The base of the logarithm does not matter: it scales t inversely.
 
-**Calibration.** The same as for answer sets: for n calibration scores, the threshold is
+**Calibration.** The same as for prediction sets: for n calibration scores, the threshold is
 the ⌈(n+1)(1−α)⌉-th smallest, or +∞ (the interval [0, 1]) if that exceeds n
 (`SplitConformal`); per relation, each relation gets its own threshold
 (`MondrianConformal`). `MergedRelations` works on triples too; `CondKGCP` does not,
@@ -142,7 +142,7 @@ Computed on the evaluation triples, pooled over all splits:
 - **coverage**: fraction of intervals containing the confidence
 - **width**: mean interval width; **full**: fraction of intervals that are all of [0, 1]
 - per relation, over the relations with at least 10 distinct test triples: **CovGap**,
-  **UCR**, **UCG** as for answer sets ([conformal_prediction.md](conformal_prediction.md#metrics)),
+  **UCR**, **UCG** as for prediction sets ([conformal_prediction.md](conformal_prediction.md#metrics)),
   and **cond_width**, the mean width averaged over relations
 
 ## Protocol
@@ -168,7 +168,7 @@ together take about 3 minutes on a laptop CPU.
 
 ## Differences from the authors' code
 
-- **Calibration data:** random halves of the test triples, as for answer sets; the paper
+- **Calibration data:** random halves of the test triples, as for prediction sets; the paper
   calibrates on the validation triples (`--calibration valid`).
 - **Negatives:** only the test triples, as in Table 1. The authors' code also calibrates
   on random negatives (confidence 0), separately from the positives or together with
