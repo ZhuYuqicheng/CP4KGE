@@ -85,6 +85,9 @@ python3 -m http.server 8766 --directory docs
 serves the page at `http://localhost:8766/demo/`. Browsers cache the scripts and styles:
 reload without the cache after a change.
 
+With `?still` in the address, every screen appears as it ends, without the steps in
+between. Readers whose system asks for reduced motion get the page this way.
+
 ## Publishing it
 
 The page is static. To serve it with GitHub Pages, choose "Deploy from a branch", the

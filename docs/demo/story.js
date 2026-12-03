@@ -176,7 +176,8 @@ const STORY = (() => {
     };
     const go = (k) => {
       const range = document.documentElement.scrollHeight - innerHeight;
-      scrollTo({ top: (Math.max(0, Math.min(steps - 1, k)) / (steps - 1)) * range, behavior: "smooth" });
+      const still = document.documentElement.classList.contains("still"); // less motion: scenes.js
+      scrollTo({ top: (Math.max(0, Math.min(steps - 1, k)) / (steps - 1)) * range, behavior: still ? "auto" : "smooth" });
     };
     addEventListener("scroll", update, { passive: true });
     addEventListener("resize", update);

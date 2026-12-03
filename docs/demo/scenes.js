@@ -4,6 +4,12 @@
    kg (1 to 3), problem (4 and 5), calib (6 to 8), conformal (9 and 10), sizes (12),
    steps (13 to 15), library (16 and 17). The scroll driver at the end calls them. */
 "use strict";
+
+/* For readers who ask their system for less motion, or with ?still in the address: every
+   screen appears as it ends, without the steps in between (story.css: .still). */
+const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches || new URLSearchParams(location.search).has("still");
+document.documentElement.classList.toggle("still", STILL);
+
 const rank = document.getElementById("rank");
 const dots = document.getElementById("dots");
 const level = document.getElementById("level");
@@ -304,6 +310,7 @@ const kg = (() => {
     timers.forEach(clearTimeout);
     timers = [];
     land();
+    if (STILL) previous = Infinity; // as from a later scene
     const state = (...names) => (wrap.className = ["on", ...names].join(" "));
     const at = (ms, action) => timers.push(setTimeout(action, ms));
     const add = (ms, name) => at(ms, () => wrap.classList.add(name));
@@ -1105,6 +1112,20 @@ const library = (() => {
   return { show };
 })();
 
+/* The install line of the last screen copies itself. Where the clipboard is not allowed
+   (a page opened as a file, in some browsers), it selects itself instead. */
+for (const chip of document.querySelectorAll(".pip")) {
+  chip.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(chip.textContent);
+      chip.classList.add("copied");
+      setTimeout(() => chip.classList.remove("copied"), 1600);
+    } catch {
+      getSelection().selectAllChildren(chip);
+    }
+  });
+}
+
 render(); // after every figure is built: fills all [data-s]
 
 const scenes = [...document.querySelectorAll(".scene")];
@@ -1126,11 +1147,12 @@ STORY.scroll({
     rank.classList.toggle("pair", k === 4 || k === 5); // beside the second ranking
     if (k < 3) rank.classList.remove("flown");
     if (!flying) rank.classList.toggle("show-bars", k >= 3);
-    problem.show(k, before);
-    calib.show(k, before);
-    conformal.show(k, before);
-    sizes.show(k, before);
-    steps.show(k, before);
+    const from = STILL ? k + 1 : before; // without motion: as from the next scene, which shows this one as it ended
+    problem.show(k, from);
+    calib.show(k, from);
+    conformal.show(k, from);
+    sizes.show(k, from);
+    steps.show(k, from);
     library.show(k);
     dots.classList.toggle("on", k === 11);
     before = k;
