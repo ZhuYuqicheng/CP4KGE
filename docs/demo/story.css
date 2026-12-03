@@ -516,7 +516,10 @@ pre .c { color: var(--mute); }
 .actions .pip:hover, .actions .pip:focus-visible { border-color: #4a4e56; color: var(--ink); outline: none; }
 .actions .pip::after { content: "Copied"; position: absolute; left: 50%; bottom: calc(100% + .8em); translate: -50% 0; font: 600 .68rem/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); opacity: 0; transition: opacity .25s; }
 .actions .pip.copied::after { opacity: 1; }
-.actions a { padding: 1.05em 1.7em; border-radius: 99px; background: var(--ink); color: var(--bg); text-decoration: none; font: 600 .86rem/1 var(--sans); }
+.actions a { padding: 1.05em 1.7em; border-radius: 99px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); text-decoration: none; font: 600 .86rem/1 var(--sans); }
+/* beside the repository, the trained models: the same pill, as an outline */
+.actions a.second { border-color: #4a4e56; background: none; color: var(--ink); transition: border-color .25s; }
+.actions a.second:hover, .actions a.second:focus-visible { border-color: var(--ink); outline: none; }
 
 .pips { position: fixed; right: 2.2vw; top: 50%; translate: 0 -50%; z-index: 3; display: grid; gap: .7em; }
 .pips i { width: 5px; height: 5px; border-radius: 50%; background: #2c3037; transition: background .4s, scale .4s; }
