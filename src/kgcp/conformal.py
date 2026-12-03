@@ -1,6 +1,6 @@
 """Split conformal prediction: marginal, per group of queries (Mondrian), and CondKGCP.
 
-Predictors calibrate thresholds of nonconformity scores, and predict answer sets
+Predictors calibrate thresholds of nonconformity scores, and output prediction sets
 (`Scores`) or intervals for the confidences of triples (`Residuals`).
 """
 
@@ -29,7 +29,7 @@ def conformal_quantile(scores: Tensor, alpha: float) -> float:
 
 class SplitConformal:
     """Split conformal prediction: one threshold for all queries, the conformal quantile
-    of the calibration scores. Predictions (answer sets, or intervals) cover the target
+    of the calibration scores. Predictions (prediction sets, or intervals) cover the target
     with probability >= 1 - alpha.
 
     Subclasses change how queries are grouped (`_partition`), what is calibrated per
@@ -108,7 +108,7 @@ class CondKGCP(MondrianConformal):
 
     def _calibrate(self, scores: Scores, groups: Tensor) -> None:
         if not isinstance(scores, Scores):
-            raise TypeError("CondKGCP calibrates ranks of answers: it predicts answer sets only")
+            raise TypeError("CondKGCP calibrates ranks of answers: it gives prediction sets only")
         ranks = scores.count(scores.true)  # the targets' ranks, ties counted against them
         self.thresholds, self.top_k, self.top_k_miscoverage = {}, {}, {}
         for group, true, rank in _by_group(groups, scores.true, ranks):

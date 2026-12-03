@@ -125,7 +125,7 @@ def test_relation_embeddings(trained):
 
 
 def test_conformal_prediction(trained):
-    """Answer sets from a PyKEEN model cover as the theory says, and CondKGCP groups the
+    """Prediction sets from a PyKEEN model cover as the theory says, and CondKGCP groups the
     relations by the model's embeddings."""
     dataset, model = trained
     backend = kgcp.PyKEEN(model, dataset)

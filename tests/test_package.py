@@ -12,7 +12,7 @@ BACKEND_LIBRARIES = {"kge", "unkge", "pykeen"}
 
 def test_only_dependency_is_torch():
     """Extras may add backends; a plain install needs nothing but PyTorch."""
-    required = [r for r in requires("kgcp") if "extra ==" not in r]
+    required = [r for r in requires("cp4kge") if "extra ==" not in r]
     assert required == ["torch>=2.0"]
 
 
