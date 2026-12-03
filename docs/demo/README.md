@@ -109,4 +109,5 @@ at `https://<user>.github.io/<repository>/demo/` (`docs/index.html` forwards the
 ## Data
 
 The page shows names of entities and relations, a few training triples and the test
-queries of UMLS (Kok and Domingos, 2007).
+queries of UMLS (Kok and Domingos, 2007). The last screen links the repository and the
+trained models with the logos of GitHub and Hugging Face, which belong to them.
