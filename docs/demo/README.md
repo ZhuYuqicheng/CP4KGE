@@ -1,7 +1,8 @@
 # The demo page
 
 A page that explains conformal prediction for knowledge graph embeddings step by step, on
-the outputs of a real model (TransE on UMLS). The reader scrolls through 19 screens:
+the outputs of a real model (TransE on UMLS). It is live at
+<https://zhuyuqicheng.github.io/CP4KGE/>. The reader scrolls through 19 screens:
 
 | Screens | Content |
 |---|---|
@@ -13,7 +14,8 @@ the outputs of a real model (TransE on UMLS). The reader scrolls through 19 scre
 | 13 to 15 | the two steps: calibration finds a threshold, set construction applies it |
 | 16 to 18 | the library: its components, backends and benchmark, and its use in code |
 
-Open `index.html` in a browser: the page needs no server, no build step and no network.
+To run it locally, open `index.html` in a browser: the page needs no server, no build
+step and no network.
 It loads no fonts, scripts or styles from other sites.
 
 ## Files
@@ -79,10 +81,10 @@ for the current code and results, so a change that alters them is noticed.
 ## Working on it
 
 ```bash
-python3 -m http.server 8766 --directory docs
+python3 -m http.server 8766 --directory docs/demo
 ```
 
-serves the page at `http://localhost:8766/demo/`.
+serves the page at `http://localhost:8766/`.
 
 Browsers cache styles and scripts, and an old script under a new page stops the page. So
 `index.html` addresses each of them with a hash of its content (`?v=...`): a changed file
@@ -101,10 +103,19 @@ between. Readers whose system asks for reduced motion get the page this way.
 
 ## Publishing it
 
-The page is static. To serve it with GitHub Pages, choose "Deploy from a branch", the
-branch `main` and the folder `/docs` in the repository's Pages settings: the page is then
-at `https://<user>.github.io/<repository>/demo/` (`docs/index.html` forwards there, and
-`docs/.nojekyll` serves the files as they are).
+The page is static: any web server can serve this folder. The live copy is the folder
+`CP4KGE/` of the repository
+[ZhuYuqicheng/ZhuYuqicheng.github.io](https://github.com/ZhuYuqicheng/ZhuYuqicheng.github.io),
+a GitHub Pages site that is published from its branch `main`. To publish a change, copy
+the files of the page into a clone of that repository (here next to this one), then commit
+and push there:
+
+```bash
+rsync -a --delete --exclude README.md --exclude .DS_Store docs/demo/ ../ZhuYuqicheng.github.io/CP4KGE/
+```
+
+GitHub Pages stays off in this repository: its own site would take the address
+`.../CP4KGE/` from that folder.
 
 ## Data
 

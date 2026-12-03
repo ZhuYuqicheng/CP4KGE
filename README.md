@@ -9,14 +9,15 @@ an interval that contains the true confidence with a chosen probability.
 
 ## Demo
 
-[docs/demo](docs/demo/) is a page that explains conformal prediction for knowledge graph
-embeddings step by step, on the outputs of a real model: open `docs/demo/index.html` in a
-browser. In 19 screens it shows what a ranking leaves open, what probability calibration
-needs that a knowledge graph does not have, how calibration and set construction turn a
-ranking into a prediction set with a coverage guarantee, and what the library provides.
-No model runs in the browser: the page repeats kgcp's calibration in JavaScript on the
-exported scores of a TransE model, and can be checked against kgcp (see
-[docs/demo/README.md](docs/demo/README.md), also for publishing it with GitHub Pages).
+The [live demo](https://zhuyuqicheng.github.io/CP4KGE/) explains conformal prediction for
+knowledge graph embeddings step by step, on the outputs of a real model. In 19 screens it
+shows what a ranking leaves open, what probability calibration needs that a knowledge
+graph does not have, how calibration and set construction turn a ranking into a
+prediction set with a coverage guarantee, and what the library provides. No model runs in
+the browser: the page repeats kgcp's calibration in JavaScript on the exported scores of
+a TransE model, and can be checked against kgcp. Its source is [docs/demo](docs/demo/):
+to run it locally, open `docs/demo/index.html` in a browser (see
+[docs/demo/README.md](docs/demo/README.md)).
 
 ## Layout
 
