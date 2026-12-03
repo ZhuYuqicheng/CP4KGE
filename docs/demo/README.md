@@ -6,7 +6,8 @@ the outputs of a real model (TransE on UMLS). It is live at
 
 | Screens | Content |
 |---|---|
-| 00 to 03 | a knowledge graph, its embedding, and link prediction as a ranking |
+| 00 | the title, with a drawing of what the library does: from a knowledge graph over the ranking of a KGE model to a prediction set |
+| 01 to 03 | a knowledge graph, its embedding, and link prediction as a ranking |
 | 04, 05 | the problem: a ranking looks the same whether its first answer is right or wrong |
 | 06 to 08 | probability calibration, and what it needs: an assumed form, i.i.d. data, infinitely many samples, and false triples that a knowledge graph does not have |
 | 09 to 11 | conformal prediction: from a ranking to a prediction set, and its coverage guarantee |
