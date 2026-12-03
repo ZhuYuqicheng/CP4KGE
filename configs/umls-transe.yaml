@@ -1,0 +1,36 @@
+# TransE on UMLS (135 entities, 46 relations, 5,216 training triples): the model of the
+# demo page (docs/demo/README.md). Not one of the tuned models: the settings follow
+# configs/nations-transe.yaml, with the Euclidean norm, so that the distances that the
+# page draws are the distances of the model.
+#
+#   kge start configs/umls-transe.yaml --folder runs/umls-transe --job.device cpu
+job.type: train
+dataset.name: umls
+model: transe
+
+train:
+  type: 1vsAll
+  loss: kl
+  max_epochs: 400
+  batch_size: 128
+  optimizer.default:
+    type: Adam
+    args:
+      lr: 0.003
+
+valid:
+  every: 5
+  metric: mean_reciprocal_rank_filtered
+  early_stopping.patience: 10
+
+entity_ranking.filter_with_test: false
+
+lookup_embedder:
+  dim: 128
+  dropout: 0.3
+  initialize: xavier_uniform_
+
+transe:
+  l_norm: 2.
+
+random_seed.default: 1
