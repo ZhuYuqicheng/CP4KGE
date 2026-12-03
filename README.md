@@ -1,5 +1,7 @@
 # KGCP: conformal prediction for knowledge graph embeddings
 
+![cover](./cp4kge_cover.png)
+
 `kgcp` turns the scores of a trained knowledge graph embedding (KGE) model into answer sets that contain the true answer with a chosen
 probability (e.g. 90%). It loads models of [LibKGE](https://github.com/uma-pi1/kge)
 (vendored here, patched for recent PyTorch and Apple Silicon) and of
