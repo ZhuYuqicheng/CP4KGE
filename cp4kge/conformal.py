@@ -83,25 +83,33 @@ class Conformal:
         the device of the logits (but see `Softmax`, `APS` on an Apple GPU), in the
         precision of the score function.
 
-        With `answers_only`, only the score of the answer of each query is kept: [n]
-        numbers instead of [n, E]. They are enough to calibrate and for `covers`; `size`
-        and `predict` need the scores of all candidates.
+        With `answers_only`, only the score of the answer of each query is kept, and its
+        rank among the candidates (`Scores.answer_ranks`): [n] numbers instead of [n, E].
+        They are enough to calibrate and for `covers`; `size` and `predict` need the
+        scores of all candidates.
         """
         if not len(logits) == len(relations):
             raise ValueError(f"{len(logits)} rows of logits for {len(relations)} relations")
         if answers_only and answers is None:
             raise ValueError("answers_only needs the answers of the queries")
-        values, of_answers = None, []
+        values, of_answers, ranks = None, [], []
         for rows in _chunks(logits):  # bounds the memory that scoring the candidates takes
             excluded = logits[rows].isneginf()
             if excluded.all(1).any():
                 raise ValueError("a query has no candidate: all its logits are -inf")
             chunk = self.nonconformity(logits[rows], generator)
+            candidates = ~excluded.to(chunk.device)
+            if (chunk.isnan() & candidates).any():
+                raise ValueError("scores are NaN")
             if answers is not None:
                 index = answers[rows, None].to(logits.device)
                 if excluded.gather(1, index).any():
                     raise ValueError("the answer of a query is not a candidate: its logit is -inf")
-                of_answers.append(chunk.gather(1, index.to(chunk.device)).squeeze(1))
+                of_answer = chunk.gather(1, index.to(chunk.device))
+                of_answers.append(of_answer.squeeze(1))
+                # the candidates that score at most what the answer scores, itself included
+                within = (chunk <= of_answer) & candidates
+                ranks.append(within.sum(1))
             if not answers_only:
                 if values is None:
                     values = chunk.new_empty(logits.shape)
@@ -109,12 +117,11 @@ class Conformal:
                 values[rows].masked_fill_(excluded.to(values.device), torch.inf)
         if values is None and not answers_only:  # no queries
             values = torch.empty_like(logits)
-        answer_scores = None
+        answer_scores = answer_ranks = None
         if answers is not None:
             answer_scores = torch.cat(of_answers) if of_answers else logits.new_empty(0)
+            answer_ranks = torch.cat(ranks) if ranks else answers.new_empty(0, dtype=torch.long)
         kept = [part for part in (values, answer_scores) if part is not None]
-        if any(part.isnan().any() for part in kept):
-            raise ValueError("scores are NaN")
         device = kept[0].device
         return Scores(
             values,
@@ -122,6 +129,7 @@ class Conformal:
             None if directions is None else directions.to(device),
             None if answers is None else answers.to(device),
             answer_scores,
+            None if answer_ranks is None else answer_ranks.to(device),
         )
 
     def calibrate(self, scores: Scores) -> Conformal:

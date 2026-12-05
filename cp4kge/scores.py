@@ -114,10 +114,11 @@ class Scores:
     """The nonconformity scores of a set of queries, and what is known of the queries.
 
     `values` holds the score of every entity for each query: the prediction sets and their
-    sizes are made of them. `answer_scores` holds the score of the answer of each query:
-    calibration and coverage need no more. Either can be missing. The answers of new
-    queries are not known; and `values`, which takes nearly all the memory, is not kept
-    by `Conformal.score(..., answers_only=True)`.
+    sizes are made of them. `answer_scores` holds the score of the answer of each query,
+    and `answer_ranks` its rank among the candidates: calibration and coverage need no
+    more. `values` can be missing, or the two of the answers: the answers of new queries
+    are not known; and `values`, which takes nearly all the memory, is not kept by
+    `Conformal.score(..., answers_only=True)`.
     """
 
     values: Tensor | None
@@ -131,6 +132,10 @@ class Scores:
     """[n] the entity that answers each query; None if the answers are not known."""
     answer_scores: Tensor | None = None
     """[n] the score of the answer of each query; None if the answers are not known."""
+    answer_ranks: Tensor | None = None
+    """[n] the rank of the answer among the candidates of its query: the number of
+    candidates that score at most what the answer scores, so that ties count against the
+    answer. 1 if the answer alone scores lowest. None if the answers are not known."""
 
     def __len__(self) -> int:
         """The number of queries."""
@@ -149,6 +154,7 @@ class Scores:
             of(self.directions),
             of(self.answers),
             of(self.answer_scores),
+            of(self.answer_ranks),
         )
 
     @classmethod
@@ -171,6 +177,7 @@ class Scores:
             joined("directions"),
             joined("answers"),
             joined("answer_scores"),
+            joined("answer_ranks"),
         )
 
     def split(

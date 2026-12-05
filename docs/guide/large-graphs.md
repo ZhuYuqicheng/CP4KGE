@@ -47,7 +47,8 @@ answers, then count sizes or build sets batch by batch, and drop each batch.
 ## Calibrating in batches
 
 With `answers_only=True`, {py:meth}`~cp4kge.Conformal.score` keeps only the score of the
-answer of each query. {py:meth}`cp4kge.Scores.concat` joins the scores of the batches:
+answer of each query, and its rank among the candidates.
+{py:meth}`cp4kge.Scores.concat` joins the scores of the batches:
 
 ```python
 cp = cp4kge.Conformal(cp4kge.Softmax(), alpha=0.1)

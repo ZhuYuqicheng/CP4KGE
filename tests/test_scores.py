@@ -104,6 +104,17 @@ def test_scores_of_the_answers_only(toy):
     same, _ = scores.split(0.25, torch.Generator().manual_seed(0))  # the same queries
     assert torch.equal(first.answer_scores, same.answer_scores)
     assert len(first) + len(second) == len(scores) and second.values is None
+    # the rank of the answer among the candidates is kept too
+    ranks = (scores.values <= scores.answer_scores[:, None]).sum(1)
+    assert torch.equal(light.answer_ranks, ranks) and torch.equal(scores.answer_ranks, ranks)
+    assert torch.equal(first.answer_ranks, same.answer_ranks)
+
+
+def test_rank_of_the_answer_counts_ties_against_it():
+    logits = torch.tensor([[1.0, 1.0, 0.0, -torch.inf], [0.0, 2.0, 2.0, 2.0], [5.0, 0.0, 0.0, 0.0]])
+    cp = cp4kge.Conformal(cp4kge.Neg(), alpha=0.1)
+    scores = cp.score(logits, torch.zeros(3, dtype=torch.long), answers=torch.tensor([0, 0, 0]))
+    assert scores.answer_ranks.tolist() == [2, 4, 1]  # an entity that is no candidate: not counted
 
 
 def test_concat(toy):
@@ -111,7 +122,14 @@ def test_concat(toy):
     for answers_only in (False, True):
         scores = toy.scores(cp, answers_only=answers_only)
         joined = cp4kge.Scores.concat([scores[:100], scores[100:250], scores[250:]])
-        for name in ("values", "relations", "directions", "answers", "answer_scores"):
+        for name in (
+            "values",
+            "relations",
+            "directions",
+            "answers",
+            "answer_scores",
+            "answer_ranks",
+        ):
             whole, part = getattr(scores, name), getattr(joined, name)
             assert (whole is None and part is None) or torch.equal(whole, part)
     with pytest.raises(ValueError, match="values"):
