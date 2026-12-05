@@ -1,0 +1,95 @@
+# API reference
+
+Everything below is imported from `cp4kge`.
+
+Tensors are described by their shape: `[n]` is one value per query, and `[n, E]` one
+value per query and entity.
+
+## Models
+
+See [](guide/models.md).
+
+```{eval-rst}
+.. currentmodule:: cp4kge
+
+.. autofunction:: load
+
+.. autoclass:: Model
+   :members:
+
+.. autoclass:: Queries
+   :members:
+   :special-members: __len__, __getitem__
+```
+
+## Conformal predictor
+
+```{eval-rst}
+.. currentmodule:: cp4kge
+
+.. autoclass:: Conformal
+   :members:
+
+.. autofunction:: conformal_quantile
+```
+
+## Nonconformity scores
+
+A score function is called with the logits `[n, E]` of queries and an optional
+`torch.Generator`, and returns their scores `[n, E]`. See [](guide/scores.md) for the
+definitions, and for writing your own.
+
+```{eval-rst}
+.. autoclass:: ScoreFunction
+   :special-members: __call__
+
+.. autoclass:: Neg
+
+.. autoclass:: MinMax
+
+.. autoclass:: Softmax
+
+.. autoclass:: APS
+
+.. autoclass:: RAPS
+
+.. autoclass:: Rank
+```
+
+## Scored queries
+
+```{eval-rst}
+.. autoclass:: Scores
+   :members:
+   :special-members: __len__, __getitem__
+
+.. autodata:: TAIL
+   :no-value:
+
+.. autodata:: HEAD
+   :no-value:
+```
+
+## Groups
+
+A grouping is called with a {py:class}`cp4kge.Scores` object, and returns the group of
+each query as integers `[n]`. See [](guide/groups.md).
+
+```{eval-rst}
+.. autodata:: Grouping
+   :no-value:
+
+.. autofunction:: marginal
+
+.. autofunction:: by_relation
+
+.. autofunction:: by_direction
+```
+
+## Evaluation
+
+```{eval-rst}
+.. autofunction:: metrics
+
+.. autofunction:: evaluate_splits
+```

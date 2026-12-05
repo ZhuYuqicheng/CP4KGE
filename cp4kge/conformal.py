@@ -1,0 +1,217 @@
+"""Split conformal prediction for link prediction queries.
+
+A predictor has three separate steps. It scores the candidates of queries (`score`), it
+learns thresholds from queries whose answers are known (`calibrate`), and it predicts the
+sets of any queries (`predict`), whose answers it does not need. Coverage and set size
+(`covers`, `size`, `evaluate`) are read off the scores without making the sets.
+
+The scores of all candidates of many queries are large (queries x entities). Calibration
+and coverage need only the score of the answer of each query, which `score` keeps alone
+with `answers_only`; set sizes and sets can be made batch by batch of queries.
+"""
+
+from __future__ import annotations
+
+import math
+
+import torch
+from torch import Tensor
+
+from cp4kge.evaluation import metrics
+from cp4kge.groups import Grouping, marginal
+from cp4kge.scores import ScoreFunction, Scores
+
+
+def conformal_quantile(scores: Tensor, alpha: float) -> float:
+    """The ceil((n + 1)(1 - alpha))-th smallest of n scores; +inf if that exceeds n.
+
+    A new exchangeable score is at most this value with probability >= 1 - alpha.
+    """
+    n = len(scores)
+    k = math.ceil((n + 1) * (1 - alpha) - 1e-9)  # tolerance: (n + 1)(1 - alpha) may be integral
+    return scores.sort().values[k - 1].item() if k <= n else math.inf
+
+
+class Conformal:
+    """Split conformal prediction: the prediction set of a query holds the candidates
+    whose nonconformity score is at most a threshold, the conformal quantile of the scores
+    of the answers of calibration queries. It contains the answer of a new query with
+    probability >= 1 - alpha, if that query and the calibration queries are exchangeable.
+
+    With `groups`, every group of queries has its own threshold, and the guarantee holds
+    within every group (Mondrian conformal prediction; Vovk et al., 2005): with
+    `by_relation`, for the queries of every relation. For example::
+
+        cp = Conformal(Softmax(), alpha=0.1)
+        cp.calibrate(cp.score(logits, relations, answers=answers))
+        sets = cp.predict(cp.score(new_logits, new_relations))  # [queries, entities] bool
+    """
+
+    def __init__(self, nonconformity: ScoreFunction, alpha: float, groups: Grouping = marginal):
+        if not 0 < alpha < 1:
+            raise ValueError(f"alpha is {alpha}, not in (0, 1)")
+        self.nonconformity = nonconformity
+        self.alpha = alpha
+        self.groups = groups
+        self.thresholds: dict[int, float] | None = None  # group -> threshold, once calibrated
+
+    @torch.no_grad()
+    def score(
+        self,
+        logits: Tensor,
+        relations: Tensor,
+        directions: Tensor | None = None,
+        answers: Tensor | None = None,
+        generator: torch.Generator | None = None,
+        answers_only: bool = False,
+    ) -> Scores:
+        """The nonconformity scores of all candidates of queries.
+
+        `logits` [n, E] are those of a model for every entity as the answer of each query
+        (higher = more plausible). An entity whose logit is -inf is not a candidate, such
+        as an answer that is already known: it enters no prediction set. `relations` [n],
+        `directions` [n] (TAIL or HEAD) and `answers` [n] (entities) are those of the
+        queries; the answers are needed to calibrate and to evaluate. The scores are on
+        the device of the logits (but see `Softmax`, `APS` on an Apple GPU), in the
+        precision of the score function.
+
+        With `answers_only`, only the score of the answer of each query is kept: [n]
+        numbers instead of [n, E]. They are enough to calibrate and for `covers`; `size`
+        and `predict` need the scores of all candidates.
+        """
+        if not len(logits) == len(relations):
+            raise ValueError(f"{len(logits)} rows of logits for {len(relations)} relations")
+        if answers_only and answers is None:
+            raise ValueError("answers_only needs the answers of the queries")
+        values, of_answers = None, []
+        for rows in _chunks(logits):  # bounds the memory that scoring the candidates takes
+            excluded = logits[rows].isneginf()
+            if excluded.all(1).any():
+                raise ValueError("a query has no candidate: all its logits are -inf")
+            chunk = self.nonconformity(logits[rows], generator)
+            if answers is not None:
+                index = answers[rows, None].to(logits.device)
+                if excluded.gather(1, index).any():
+                    raise ValueError("the answer of a query is not a candidate: its logit is -inf")
+                of_answers.append(chunk.gather(1, index.to(chunk.device)).squeeze(1))
+            if not answers_only:
+                if values is None:
+                    values = chunk.new_empty(logits.shape)
+                values[rows] = chunk
+                values[rows].masked_fill_(excluded.to(values.device), torch.inf)
+        if values is None and not answers_only:  # no queries
+            values = torch.empty_like(logits)
+        answer_scores = None
+        if answers is not None:
+            answer_scores = torch.cat(of_answers) if of_answers else logits.new_empty(0)
+        kept = [part for part in (values, answer_scores) if part is not None]
+        if any(part.isnan().any() for part in kept):
+            raise ValueError("scores are NaN")
+        device = kept[0].device
+        return Scores(
+            values,
+            relations.to(device),
+            None if directions is None else directions.to(device),
+            None if answers is None else answers.to(device),
+            answer_scores,
+        )
+
+    def calibrate(self, scores: Scores) -> Conformal:
+        """Learns the threshold of every group from queries whose answers are known."""
+        answer_scores = _answer_scores(scores)
+        self.thresholds = _group_quantiles(answer_scores, self.groups(scores), self.alpha)
+        return self
+
+    def covers(self, scores: Scores) -> Tensor:
+        """[n] bool: the prediction set of the query contains its answer."""
+        answer_scores = _answer_scores(scores)
+        return _in_set(answer_scores, self._thresholds(scores, answer_scores))
+
+    def size(self, scores: Scores) -> Tensor:
+        """[n] the number of entities in the prediction set of each query."""
+        values = _values(scores)
+        thresholds = self._thresholds(scores, values)[:, None]
+        sizes = torch.empty(len(scores), dtype=torch.long, device=values.device)
+        for rows in _chunks(values):
+            sizes[rows] = _in_set(values[rows], thresholds[rows]).sum(1)
+        return sizes
+
+    def predict(self, scores: Scores) -> Tensor:
+        """[n, E] bool: the prediction sets, entity e is in the set of query i."""
+        values = _values(scores)
+        return _in_set(values, self._thresholds(scores, values)[:, None])
+
+    def evaluate(self, scores: Scores, min_queries: int = 10) -> dict[str, float]:
+        """Coverage and size of the prediction sets of queries whose answers are known
+        (see `cp4kge.metrics`). The sets are not made."""
+        return metrics(
+            self.covers(scores),
+            self.size(scores),
+            scores.relations,
+            self.alpha,
+            scores.directions,
+            min_queries,
+        )
+
+    def _thresholds(self, scores: Scores, like: Tensor) -> Tensor:
+        """[n] the threshold of each query, that of its group, in the precision and on the
+        device of the scores `like`; +inf, which gives all candidates, for a group without
+        calibration queries."""
+        if self.thresholds is None:
+            raise RuntimeError("the predictor is not calibrated: call calibrate first")
+        groups = self.groups(scores).tolist()
+        thresholds = [self.thresholds.get(group, math.inf) for group in groups]
+        return torch.tensor(thresholds, dtype=like.dtype, device=like.device)
+
+
+def _group_quantiles(scores: Tensor, groups: Tensor, alpha: float) -> dict[int, float]:
+    """The conformal quantile of the scores [n] of each group, by the groups [n] of the
+    scores."""
+    groups, order = groups.sort(stable=True)
+    keys, counts = groups.unique_consecutive(return_counts=True)
+    parts = scores[order].split(counts.tolist())
+    return {
+        group: conformal_quantile(part, alpha)
+        for group, part in zip(keys.tolist(), parts, strict=True)
+    }
+
+
+def _answer_scores(scores: Scores) -> Tensor:
+    if scores.answer_scores is None:
+        raise ValueError("the answers of these queries are not known")
+    return scores.answer_scores
+
+
+def _values(scores: Scores) -> Tensor:
+    if scores.values is None:
+        raise ValueError(
+            "only the scores of the answers of these queries were kept (answers_only): "
+            "set sizes and sets need the scores of all candidates"
+        )
+    return scores.values
+
+
+def _chunks(matrix: Tensor, elements: int = 1 << 24) -> list[slice]:
+    """Slices of the rows of a matrix [n, E], of about `elements` elements each: 128 MB in
+    double precision. Smaller chunks take less memory while scoring, and no more time."""
+    step = max(1, elements // max(1, matrix.shape[1]))
+    return [slice(start, start + step) for start in range(0, len(matrix), step)]
+
+
+def _in_set(scores: Tensor, thresholds: Tensor) -> Tensor:
+    """The rule of the sets: a candidate is in the set of its query if its score is at
+    most the threshold of the query. An entity that is not a candidate scores +inf: it is
+    in no set, also not in that of the threshold +inf."""
+    return scores <= thresholds.clamp(max=torch.finfo(scores.dtype).max)
+
+
+def _sizes(scores: Tensor, thresholds: Tensor) -> Tensor:
+    """[n, k] the sizes of the sets of each query for k thresholds: of the scores [n, E],
+    how many are in the set (`_in_set`) of each of the thresholds [n, k] of their query.
+    Sorts the scores once, instead of comparing them with every threshold."""
+    limits = thresholds.clamp(max=torch.finfo(scores.dtype).max)
+    sizes = torch.empty(thresholds.shape, dtype=torch.long, device=scores.device)
+    for rows in _chunks(scores):  # bounds the memory that sorting takes
+        ordered = scores[rows].sort(1).values
+        sizes[rows] = torch.searchsorted(ordered, limits[rows].contiguous(), right=True)
+    return sizes

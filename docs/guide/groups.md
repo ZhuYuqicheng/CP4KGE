@@ -1,0 +1,134 @@
+# Groups
+
+By default, one threshold serves all queries, and the sets cover `1 - alpha` of the
+answers on average over all queries. Some groups of queries may then be covered less
+often than others. With one threshold **per group**, the guarantee holds within every
+group. This is Mondrian conformal prediction (Vovk et al., 2005).
+
+<details>
+<summary>The example data of this page</summary>
+
+The model of this example is better at some relations than at others: the answer stands
+out most for relation 0, and least for relation 4.
+
+```python
+import torch
+
+import cp4kge
+
+generator = torch.Generator().manual_seed(0)
+num_queries, num_entities, num_relations = 20000, 100, 5
+relations = torch.randint(num_relations, (num_queries,), generator=generator)
+directions = torch.randint(2, (num_queries,), generator=generator)
+answers = torch.randint(num_entities, (num_queries,), generator=generator)
+logits = torch.randn(num_queries, num_entities, generator=generator)
+signal = torch.tensor([3.5, 3.0, 2.5, 2.0, 1.5])[relations]
+logits[torch.arange(num_queries), answers] += signal
+
+
+def coverage_per_relation(cp, queries):
+    covered = cp.covers(queries)
+    return [f"{covered[queries.relations == r].float().mean():.2f}" for r in range(5)]
+```
+
+</details>
+
+## Marginal
+
+`groups=cp4kge.marginal`, the default, puts all queries in one group. The coverage is
+right overall, and uneven across relations: the relations the model is good at are
+covered too often, the others too rarely.
+
+```python
+cp = cp4kge.Conformal(cp4kge.Softmax(), alpha=0.1)
+scores = cp.score(logits, relations, directions, answers)
+calibration, test = scores[:10000], scores[10000:]
+
+cp.calibrate(calibration)
+print("overall:", f"{cp.covers(test).float().mean():.2f}")
+print("per relation:", coverage_per_relation(cp, test))
+```
+
+```text
+overall: 0.90
+per relation: ['1.00', '0.99', '0.95', '0.86', '0.71']
+```
+
+## Per relation
+
+`groups=cp4kge.by_relation` learns one threshold per relation. Every relation is then
+covered about `1 - alpha`:
+
+```python
+cp = cp4kge.Conformal(cp4kge.Softmax(), alpha=0.1, groups=cp4kge.by_relation)
+cp.calibrate(calibration)
+print("thresholds:", {relation: round(t, 3) for relation, t in cp.thresholds.items()})
+print("per relation:", coverage_per_relation(cp, test))
+```
+
+```text
+thresholds: {0: 0.947, 1: 0.968, 2: 0.98, 3: 0.988, 4: 0.993}
+per relation: ['0.91', '0.91', '0.90', '0.90', '0.90']
+```
+
+The relations the model is worse at get a higher threshold, and so larger sets.
+
+## Per direction
+
+A query asks for the tail of a triple, *(head, relation, ?)*, or for its head,
+*(?, relation, tail)*. Models are often better in one direction.
+`groups=cp4kge.by_direction` learns one threshold per direction. It needs the directions
+of the queries, {py:data}`cp4kge.TAIL` or {py:data}`cp4kge.HEAD`, which
+{py:meth}`~cp4kge.Conformal.score` takes as its third argument, `directions`:
+
+```python
+cp = cp4kge.Conformal(cp4kge.Softmax(), alpha=0.1, groups=cp4kge.by_direction)
+cp.calibrate(calibration)
+print(sorted(cp.thresholds) == [cp4kge.TAIL, cp4kge.HEAD])
+```
+
+```text
+True
+```
+
+## What grouping costs
+
+A group's threshold is learned from the calibration queries of that group only. The
+guarantee then holds within the group, but small groups make it expensive:
+
+- A group with fewer calibration queries than a threshold needs (9 for `alpha=0.1`) gets
+  an infinite threshold: its sets hold all candidates.
+- A group with no calibration queries at all is treated the same way.
+
+On FB15k-237 with the RESCAL model, `Softmax` and `alpha=0.1`, grouping by relation makes
+the coverage of the relations much more even, and the sets more than twice as large:
+
+| Groups | Coverage | Mean set size | `covgap` | `ucr` | Coverage of tail / head queries |
+|---|---:|---:|---:|---:|---:|
+| `marginal` | 0.900 | 240 | 0.100 | 0.41 | 0.921 / 0.879 |
+| `by_relation` | 0.904 | 556 | 0.021 | 0.11 | 0.929 / 0.879 |
+| `by_direction` | 0.900 | 253 | 0.103 | 0.39 | 0.900 / 0.900 |
+
+`covgap` is the mean gap between the coverage of a relation and `1 - alpha`, and `ucr`
+is the share of relations that are covered less than `1 - alpha`; see
+[](evaluation.md). The numbers are those of 100 random splits of the test queries.
+
+## Your own grouping
+
+A grouping is a function that takes a {py:class}`cp4kge.Scores` object and returns the
+group of each query as a tensor of integers. This one gives every relation two groups,
+one per direction:
+
+```python
+def by_relation_and_direction(queries):
+    return queries.relations * 2 + queries.directions
+
+
+cp = cp4kge.Conformal(cp4kge.Softmax(), alpha=0.1, groups=by_relation_and_direction)
+cp.calibrate(calibration)
+print(len(cp.thresholds), "groups")
+```
+
+```text
+10 groups
+```
