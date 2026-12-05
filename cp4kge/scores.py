@@ -35,7 +35,9 @@ class ScoreFunction(Protocol):
 def _double(logits: Tensor) -> Tensor:
     """The logits in double precision; on the CPU if they are on an Apple GPU, which has
     no double precision."""
-    return logits.to("cpu" if logits.device.type == "mps" else logits.device, torch.float64)
+    if logits.device.type == "mps":  # first to the CPU: moving and converting in one call
+        logits = logits.cpu()  # gave zeros on PyTorch 2.14
+    return logits.double()
 
 
 @dataclass(frozen=True)

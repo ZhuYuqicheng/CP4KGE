@@ -35,7 +35,8 @@ def metrics(
     - ucg: the mean shortfall of these relations (0 if there are none)
     - cond_size: the mean over the relations of their mean set size
     """
-    covered, size, relations = covered.double().cpu(), size.double().cpu(), relations.cpu()
+    # first to the CPU: an Apple GPU has no double precision
+    covered, size, relations = covered.cpu().double(), size.cpu().double(), relations.cpu()
     out = {
         "coverage": covered.mean(),
         "size": size.mean(),
