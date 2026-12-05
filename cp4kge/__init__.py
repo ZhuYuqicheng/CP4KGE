@@ -3,7 +3,15 @@ queries, from a trained model or from its logits."""
 
 from cp4kge.conformal import Conformal, conformal_quantile
 from cp4kge.evaluation import metrics
-from cp4kge.groups import Grouping, by_direction, by_relation, marginal
+from cp4kge.groups import (
+    Grouping,
+    LearnedGrouping,
+    MergedRelations,
+    RelationGroups,
+    by_direction,
+    by_relation,
+    marginal,
+)
 from cp4kge.models import Model, Queries, load
 from cp4kge.scores import (
     APS,
@@ -26,11 +34,14 @@ __all__ = [
     "TAIL",
     "Conformal",
     "Grouping",
+    "LearnedGrouping",
+    "MergedRelations",
     "MinMax",
     "Model",
     "Neg",
     "Queries",
     "Rank",
+    "RelationGroups",
     "ScoreFunction",
     "Scores",
     "Softmax",

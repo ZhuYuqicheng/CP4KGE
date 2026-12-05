@@ -50,6 +50,15 @@ def test_the_metrics_are_those_of_all_scores_kept(toy, name, groups):
     assert cp.thresholds is None  # the predictor is left as it is
 
 
+def test_a_learned_grouping_is_learned_in_every_split(toy):
+    embeddings = torch.tensor([[0.0], [1.0], [5.0], [9.0], [6.5]])
+    cp = cp4kge.Conformal(SCORES["softmax"], ALPHA, cp4kge.MergedRelations(embeddings, 300))
+    batches = batches_of(toy)
+    metrics = cp4kge.evaluate_splits(cp, batches, splits=5, fraction=0.4, seed=3, min_queries=1)
+    assert metrics == all_scores_kept(cp, batches, splits=5, fraction=0.4, seed=3)
+    assert cp.thresholds is None and cp.grouping is None
+
+
 @pytest.mark.parametrize("name", SCORES)
 def test_coverage_over_splits(toy, name):
     cp = cp4kge.Conformal(SCORES[name], ALPHA, groups=cp4kge.by_relation)

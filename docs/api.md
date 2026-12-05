@@ -84,6 +84,16 @@ each query as integers `[n]`. See [](guide/groups.md).
 .. autofunction:: by_relation
 
 .. autofunction:: by_direction
+
+.. autoclass:: MergedRelations
+   :members:
+
+.. autoclass:: RelationGroups
+   :members:
+   :special-members: __call__
+
+.. autoclass:: LearnedGrouping
+   :members:
 ```
 
 ## Evaluation

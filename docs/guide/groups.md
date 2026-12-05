@@ -113,6 +113,54 @@ the coverage of the relations much more even, and the sets more than twice as la
 is the share of relations that are covered less than `1 - alpha`; see
 [](evaluation.md). The numbers are those of 100 random splits of the test queries.
 
+## Merged relations
+
+Many relations of a knowledge graph have few queries. {py:class}`cp4kge.MergedRelations`
+keeps a group for every relation that has at least `min_size` calibration queries, and
+lets every other relation join the most similar of them: the relation whose embedding is
+nearest in L1 distance. This is the merging step of CondKGCP (Zhu et al., 2025). A rare
+relation then shares the threshold of a group that is large enough.
+
+Here only 5 calibration queries of relation 4 are kept. Per relation, its sets hold all
+candidates. Merged, it joins relation 3, whose embedding is nearest:
+
+```python
+rare = calibration.relations == 4
+few = calibration[~rare | (rare.cumsum(0) <= 5)]
+
+cp = cp4kge.Conformal(cp4kge.Softmax(), alpha=0.1, groups=cp4kge.by_relation)
+cp.calibrate(few)
+print("per relation:", cp.thresholds[4])
+
+embeddings = torch.tensor([[0.0], [1.0], [2.0], [3.0], [3.4]])  # of the 5 relations
+merged = cp4kge.MergedRelations(embeddings, min_size=100)
+cp = cp4kge.Conformal(cp4kge.Softmax(), alpha=0.1, groups=merged)
+cp.calibrate(few)
+print("group of each relation:", cp.grouping.table.tolist())
+print("thresholds:", {group: round(t, 3) for group, t in cp.thresholds.items()})
+```
+
+```text
+per relation: inf
+group of each relation: [0, 1, 2, 3, 3]
+thresholds: {0: 0.947, 1: 0.968, 2: 0.98, 3: 0.988}
+```
+
+The grouping is learned when the predictor is calibrated: `cp.grouping` is the result, a
+{py:class}`cp4kge.RelationGroups`, and new queries get the threshold of the group of
+their relation. A relation without any calibration query is merged too. If no relation
+has `min_size` calibration queries, all relations share one group.
+
+With a model, the embeddings are those of its relations,
+{py:meth}`~cp4kge.Model.relation_embeddings`:
+
+```text
+merged = cp4kge.MergedRelations(model.relation_embeddings(), min_size=100)
+```
+
+The guarantee of a group is that of its queries together: a merged relation is covered
+`1 - alpha` only as far as it resembles the relations it shares a threshold with.
+
 ## Your own grouping
 
 A grouping is a function that takes a {py:class}`cp4kge.Scores` object and returns the
@@ -132,3 +180,7 @@ print(len(cp.thresholds), "groups")
 ```text
 10 groups
 ```
+
+A grouping can also be learned from the calibration queries, as `MergedRelations` is: an
+object with a method `fit`, which takes the scores of the calibration queries and returns
+the grouping ({py:class}`cp4kge.LearnedGrouping`).

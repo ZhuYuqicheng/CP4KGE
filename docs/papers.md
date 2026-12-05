@@ -8,15 +8,17 @@ The methods in this version of CP4KGE, and where they come from:
 |---|---|---|
 | Conformal prediction sets for link prediction with KGE models | {py:class}`cp4kge.Conformal` | Zhu et al., [NAACL 2025](https://aclanthology.org/2025.naacl-long.32/) (KGCP) |
 | One threshold per group of queries (Mondrian conformal prediction) | `groups=` of {py:class}`cp4kge.Conformal` | Vovk, Gammerman, Shafer. *Algorithmic Learning in a Random World*. Springer, 2005 |
+| Merging relations with few calibration queries into groups | {py:class}`cp4kge.MergedRelations` | Zhu et al., [Findings of ACL 2025](https://aclanthology.org/2025.findings-acl.215/) (CondKGCP) |
 | `Softmax` score | {py:class}`cp4kge.Softmax` | Sadinle, Lei, Wasserman. *Least Ambiguous Set-Valued Classifiers with Bounded Error Levels*. JASA, 2019 |
 | `APS` score | {py:class}`cp4kge.APS` | Romano, Sesia, Candès. *Classification with Valid and Adaptive Coverage*. NeurIPS, 2020 |
 | `RAPS` score | {py:class}`cp4kge.RAPS` | Angelopoulos, Bates, Malik, Jordan. *Uncertainty Sets for Image Classifiers using Conformal Prediction*. ICLR, 2021 |
 
 Two methods of the authors of CP4KGE are not in this version yet:
 
-- CondKGCP, which merges relations into groups: Zhu, Hernández, He, Ding, Xiong,
-  Kharlamov, Staab. *Predicate-Conditional Conformalized Answer Sets for Knowledge Graph
-  Embeddings*. [Findings of ACL 2025](https://aclanthology.org/2025.findings-acl.215/).
+- CondKGCP, of which only the merging of relations is here, not its rank calibration:
+  Zhu, Hernández, He, Ding, Xiong, Kharlamov, Staab. *Predicate-Conditional Conformalized
+  Answer Sets for Knowledge Graph Embeddings*.
+  [Findings of ACL 2025](https://aclanthology.org/2025.findings-acl.215/).
 - UnKGCP, prediction intervals for the confidence of triples in uncertain knowledge
   graphs: Zhu, Wu et al. *Certainty in Uncertainty: Reasoning over Uncertain Knowledge
   Graphs with Statistical Guarantees*.

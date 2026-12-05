@@ -29,11 +29,13 @@ myst_heading_anchors = 3
 default_role = "code"
 autodoc_member_order = "bysource"
 autodoc_typehints = "description"
+# a grouping is shown by its name, not as the type it stands for
+autodoc_type_aliases = {"Grouping": "cp4kge.Grouping"}
 
 # a link to something that does not exist is a warning; PyTorch and the standard library
 # are not linked
 nitpicky = True
-nitpick_ignore_regex = [("py:class", r"(torch|collections\.abc|os)\..*")]
+nitpick_ignore_regex = [("py:class", r"(torch|collections\.abc|os)\..*|Tensor")]
 
 html_theme = "furo"
 html_title = "CP4KGE"

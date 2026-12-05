@@ -75,7 +75,9 @@ coverage 0.902, mean set size 4.2
 
 For each split, the predictor is calibrated on a random `fraction` of the queries (half
 of them by default) and evaluated on the others. The predictor you pass is left as it
-is: it need not be calibrated, and its thresholds do not change.
+is: it need not be calibrated, and its thresholds do not change. A grouping that is
+learned, such as {py:class}`cp4kge.MergedRelations`, is learned anew from the calibration
+queries of every split.
 
 The batches are **read twice**: first for the score of the answer of each query, which
 gives the thresholds of every split; then for the set sizes, which are counted batch by

@@ -190,6 +190,17 @@ class Model:
         """The device that the model computes on."""
         return self._entity_embeddings.device
 
+    def relation_embeddings(self) -> Tensor:
+        """[R, d] the embedding of every relation as the model stores it: such as the real
+        and the imaginary parts of ComplEx, or the matrix of RESCAL as one row. With
+        reciprocal relations, the embeddings of a relation for tail and for head queries,
+        one after the other. A copy, on the device of the model. They tell which relations
+        are similar: see `MergedRelations`."""
+        embeddings = self._relation_embeddings.detach()
+        if self.reciprocal:
+            return torch.cat(embeddings.split(self.num_relations), dim=1)
+        return embeddings.clone()
+
     def entity_ids(self, names: Iterable[str]) -> Tensor:
         """[n] the ids of entities, from their names in the files of the dataset."""
         return self._ids(names, self._entity_ids, "entity")

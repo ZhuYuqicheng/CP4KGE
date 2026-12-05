@@ -203,6 +203,15 @@ def test_logits_are_the_triple_scores(tmp_path, kind, reciprocal, l_norm):
             assert logits[i, other].item() == pytest.approx(expected, rel=1e-4, abs=1e-4)
 
 
+@pytest.mark.parametrize("reciprocal", [False, True])
+def test_relation_embeddings(tmp_path, reciprocal):
+    name, weights = write_model(tmp_path, "distmult", reciprocal, with_ids=False)
+    embeddings = cp4kge.load(name, data=tmp_path).relation_embeddings()
+    stored = weights["relations"]
+    expected = torch.cat([stored[:R], stored[R:]], 1) if reciprocal else stored
+    assert torch.equal(embeddings, expected) and len(embeddings) == R
+
+
 def test_options_of_the_wrapped_model_come_first(tmp_path):
     """LibKGE reads an option of a model that reciprocal relations wrap from the options
     of the wrapped model, and only then from those of its kind."""

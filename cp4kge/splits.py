@@ -25,6 +25,7 @@ from cp4kge.conformal import (
     _values,
 )
 from cp4kge.evaluation import metrics
+from cp4kge.groups import fitted
 from cp4kge.scores import Scores, random_part
 
 # logits, relations, directions, answers: the arguments of Conformal.score
@@ -48,7 +49,8 @@ def evaluate_splits(
     None. It is read twice, and must give the same batches both times: the batches of a
     model (`Model.batches`), a list of batches, or a function that returns the batches
     when it is called, such as a generator function. The predictor is left as it is: it
-    need not be calibrated, and its thresholds are not changed.
+    need not be calibrated, and its thresholds are not changed. A grouping that is learned
+    (`MergedRelations`) is learned anew from the calibration queries of every split.
 
     The same `seed` gives the same splits, and the same random numbers of a randomized
     score. Split i is that of `Scores.split` with the generator seed `seed * splits + i`.
@@ -82,14 +84,15 @@ def evaluate_splits(
     queries = Scores.concat(parts)
     answer_scores = _answer_scores(queries)
     n, device = len(queries), answer_scores.device
-    groups = cp.groups(queries)
-    keys, group = groups.unique(return_inverse=True)
     tested = torch.empty(splits, n, dtype=torch.bool, device=device)
     thresholds = answer_scores.new_empty(splits, n)  # of each query, in each split
     for i in range(splits):
         calibration = random_part(n, fraction, torch.Generator().manual_seed(seed * splits + i))
         calibration = calibration.to(device)
-        learned = _group_quantiles(answer_scores[calibration], groups[calibration], cp.alpha)
+        part = queries[calibration]
+        grouping = fitted(cp.groups, part)
+        learned = _group_quantiles(_answer_scores(part), grouping(part), cp.alpha)
+        keys, group = grouping(queries).unique(return_inverse=True)
         of_groups = [learned.get(key, math.inf) for key in keys.tolist()]
         thresholds[i] = thresholds.new_tensor(of_groups)[group]
         tested[i] = ~calibration

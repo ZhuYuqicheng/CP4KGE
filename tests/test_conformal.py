@@ -108,6 +108,29 @@ def test_group_without_calibration_queries_gets_all_candidates(toy):
     assert torch.equal(cp.predict(new), new.values.isfinite()) and cp.covers(new).all()
 
 
+def test_merged_relations(toy):
+    """A relation with few calibration queries joins the nearest relation that has enough."""
+    embeddings = torch.tensor([[0.0], [1.0], [5.0], [9.0], [6.5]])  # RARE is nearest to 2
+    cp = cp4kge.Conformal(
+        cp4kge.Softmax(), ALPHA, groups=cp4kge.MergedRelations(embeddings, min_size=20)
+    )
+    calibration, test = toy.scores(cp).split(0.5, torch.Generator().manual_seed(0))
+    cp.calibrate(calibration)
+    assert cp.grouping.table.tolist() == [0, 1, 2, 3, 2]
+    assert sorted(cp.thresholds) == [0, 1, 2, 3]
+    merged = calibration[(calibration.relations == 2) | (calibration.relations == RARE)]
+    assert cp.thresholds[2] == cp4kge.conformal_quantile(merged.answer_scores, ALPHA)
+    rare = test[test.relations == RARE]  # no longer all candidates
+    assert torch.equal(cp.predict(rare), rare.values <= cp.thresholds[2])
+
+    # no relation has enough queries: one group; a relation without queries is merged too
+    few = calibration[calibration.relations != 3]
+    assert len(set(cp4kge.MergedRelations(embeddings, 10**6).fit(few).table.tolist())) == 1
+    assert cp4kge.MergedRelations(embeddings, 20).fit(few).table.tolist() == [0, 1, 2, 2, 2]
+    with pytest.raises(ValueError, match="not one of the 4"):
+        cp4kge.MergedRelations(embeddings[:4], 20).fit(calibration)
+
+
 def test_prediction_needs_no_answers(toy):
     cp = cp4kge.Conformal(cp4kge.Softmax(), ALPHA, groups=cp4kge.by_direction)
     known = toy.scores(cp)

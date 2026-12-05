@@ -18,7 +18,7 @@ import torch
 from torch import Tensor
 
 from cp4kge.evaluation import metrics
-from cp4kge.groups import Grouping, marginal
+from cp4kge.groups import Grouping, LearnedGrouping, fitted, marginal
 from cp4kge.scores import ScoreFunction, Scores
 
 
@@ -40,19 +40,27 @@ class Conformal:
 
     With `groups`, every group of queries has its own threshold, and the guarantee holds
     within every group (Mondrian conformal prediction; Vovk et al., 2005): with
-    `by_relation`, for the queries of every relation. For example::
+    `by_relation`, for the queries of every relation. `groups` may also be learned from
+    the calibration queries, as `MergedRelations` is: `calibrate` fits it, and `grouping`
+    is then the fitted grouping, by which new queries get their thresholds. For example::
 
         cp = Conformal(Softmax(), alpha=0.1)
         cp.calibrate(cp.score(logits, relations, answers=answers))
         sets = cp.predict(cp.score(new_logits, new_relations))  # [queries, entities] bool
     """
 
-    def __init__(self, nonconformity: ScoreFunction, alpha: float, groups: Grouping = marginal):
+    def __init__(
+        self,
+        nonconformity: ScoreFunction,
+        alpha: float,
+        groups: Grouping | LearnedGrouping = marginal,
+    ):
         if not 0 < alpha < 1:
             raise ValueError(f"alpha is {alpha}, not in (0, 1)")
         self.nonconformity = nonconformity
         self.alpha = alpha
         self.groups = groups
+        self.grouping: Grouping | None = None  # `groups`, fitted if learned; once calibrated
         self.thresholds: dict[int, float] | None = None  # group -> threshold, once calibrated
 
     @torch.no_grad()
@@ -117,9 +125,12 @@ class Conformal:
         )
 
     def calibrate(self, scores: Scores) -> Conformal:
-        """Learns the threshold of every group from queries whose answers are known."""
+        """Learns the threshold of every group from queries whose answers are known; and
+        first the groups themselves, if the grouping is learned."""
         answer_scores = _answer_scores(scores)
-        self.thresholds = _group_quantiles(answer_scores, self.groups(scores), self.alpha)
+        grouping = fitted(self.groups, scores)
+        self.thresholds = _group_quantiles(answer_scores, grouping(scores), self.alpha)
+        self.grouping = grouping
         return self
 
     def covers(self, scores: Scores) -> Tensor:
@@ -157,9 +168,9 @@ class Conformal:
         """[n] the threshold of each query, that of its group, in the precision and on the
         device of the scores `like`; +inf, which gives all candidates, for a group without
         calibration queries."""
-        if self.thresholds is None:
+        if self.thresholds is None or self.grouping is None:
             raise RuntimeError("the predictor is not calibrated: call calibrate first")
-        groups = self.groups(scores).tolist()
+        groups = self.grouping(scores).tolist()
         thresholds = [self.thresholds.get(group, math.inf) for group in groups]
         return torch.tensor(thresholds, dtype=like.dtype, device=like.device)
 
