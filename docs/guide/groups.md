@@ -161,6 +161,52 @@ merged = cp4kge.MergedRelations(model.relation_embeddings(), min_size=100)
 The guarantee of a group is that of its queries together: a merged relation is covered
 `1 - alpha` only as far as it resembles the relations it shares a threshold with.
 
+## CondKGCP: merged relations and rank calibration
+
+{py:class}`cp4kge.CondKGCP` (Zhu et al., 2025) is conformal prediction per group of
+relations, usually merged relations, with one more rule, which makes the sets smaller
+for a small `gamma`: **rank calibration**. Of every group, calibration also learns a number `k`: the
+smallest `k` such that the answer ranks beyond `k` in fewer than a fraction `alpha` of
+the calibration queries of the group. A set then holds only the candidates that rank
+within the `k` of their group *and* score within its threshold:
+
+```python
+plain = cp
+cp = cp4kge.CondKGCP(cp4kge.Softmax(), alpha=0.1, groups=merged)
+cp.calibrate(few)
+print("k of each group:", cp.top_k)
+for name, predictor in (("merged relations", plain), ("CondKGCP", cp)):
+    covered, size = predictor.covers(test).float().mean(), predictor.size(test).float().mean()
+    print(f"{name}: coverage {covered:.3f}, mean set size {size:.1f}")
+```
+
+```text
+k of each group: {0: 2, 1: 6, 2: 12, 3: 25}
+merged relations: coverage 0.877, mean set size 13.0
+CondKGCP: coverage 0.870, mean set size 12.7
+```
+
+The rank of a candidate is the number of candidates that score at most what it scores,
+so candidates with equal scores count against each other.
+
+Cutting the sets by rank costs coverage, which the threshold gives back in part: with
+`eps` the share of calibration queries of the group whose answer ranks beyond `k`
+(`cp.top_k_miscoverage`), the threshold is the conformal quantile at level
+`alpha - gamma * eps` and not `alpha`. `gamma`, between 0 and 1, is `0.01` by default:
+
+- `gamma=1` gives back all of it, and the sets can then be larger than without rank
+  calibration: the coverage of a group is at least `1 - alpha`, as far
+  as `eps` is the share among all queries of the group, and not only among the
+  calibration queries.
+- A smaller `gamma` gives smaller sets, and a coverage of a group of at least
+  `1 - alpha - (1 - gamma) * eps`, under the same condition.
+
+`eps` is learned from the calibration queries of the group, and it is too low for a group
+with few of them. Merging relations keeps the groups large.
+
+{py:func}`cp4kge.evaluate_splits` does not evaluate `CondKGCP` yet: calibrate and
+evaluate it split by split, with {py:meth}`cp4kge.Scores.split`.
+
 ## Your own grouping
 
 A grouping is a function that takes a {py:class}`cp4kge.Scores` object and returns the

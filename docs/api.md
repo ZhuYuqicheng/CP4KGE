@@ -30,6 +30,9 @@ See [](guide/models.md).
 .. autoclass:: Conformal
    :members:
 
+.. autoclass:: CondKGCP
+   :members:
+
 .. autofunction:: conformal_quantile
 ```
 

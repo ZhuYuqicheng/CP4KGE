@@ -28,7 +28,8 @@ sets = cp.predict(cp.score(*model.batch("test", known=["train"])))  # [queries, 
 - **Six nonconformity scores**: `Neg`, `MinMax`, `Softmax`, `APS`, `RAPS` and `Rank`, and
   any function of the logits that you write. See [](guide/scores.md).
 - **Guarantees for groups of queries**: coverage over all queries, or for the queries of
-  every relation, or of every direction. See [](guide/groups.md).
+  every relation, or of every direction; and CondKGCP, for groups of similar relations
+  with smaller sets. See [](guide/groups.md).
 - **Evaluation** of coverage and set size, overall and per relation, without building
   the sets. See [](guide/evaluation.md).
 - **Low memory**: queries are processed a batch at a time, so a knowledge graph with many

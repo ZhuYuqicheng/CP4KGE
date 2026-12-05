@@ -131,6 +131,47 @@ def test_merged_relations(toy):
         cp4kge.MergedRelations(embeddings[:4], 20).fit(calibration)
 
 
+def test_condkgcp(toy):
+    """The sets are the candidates ranked within k(g) that score within the threshold."""
+    cp = cp4kge.CondKGCP(cp4kge.APS(), ALPHA, groups=cp4kge.by_relation, gamma=0.5)
+    calibration, test = toy.scores(cp).split(0.5, torch.Generator().manual_seed(0))
+    cp.calibrate(calibration)
+    # what is learned of a group, from the definition
+    part = calibration[calibration.relations == 3]
+    n, ranks = len(part), part.answer_ranks
+    k = min(k for k in range(1, NUM_ENTITIES + 1) if (ranks > k).sum() < ALPHA * n)
+    eps = (ranks > k).double().mean().item()
+    assert 1 < k < NUM_ENTITIES and 0 < eps < ALPHA
+    assert (cp.top_k[3], cp.top_k_miscoverage[3]) == (k, eps)
+    assert cp.thresholds[3] == cp4kge.conformal_quantile(part.answer_scores, ALPHA - 0.5 * eps)
+    # the sets, from the definition: the rank of a candidate counts ties against it
+    rank = (test.values[:, None, :] <= test.values[:, :, None]).sum(2)
+    groups = test.relations.tolist()
+    top_k = torch.tensor([cp.top_k[g] for g in groups])[:, None]
+    threshold = torch.tensor([cp.thresholds[g] for g in groups], dtype=torch.float64)[:, None]
+    sets = (rank <= top_k) & (test.values <= threshold)
+    assert torch.equal(cp.predict(test), sets) and torch.equal(cp.size(test), sets.sum(1))
+    covered = sets[torch.arange(len(test)), test.answers]
+    assert torch.equal(cp.covers(test), covered)
+    assert (sets.sum(1) < (test.values <= threshold).sum(1)).any()  # the ranks cut some sets
+    assert 1 - ALPHA - 0.03 < covered.float().mean() < 1 - ALPHA + 0.03
+
+    # gamma = 0: the thresholds of Mondrian conformal prediction, and so subsets of its sets
+    plain = cp4kge.Conformal(cp4kge.APS(), ALPHA, groups=cp4kge.by_relation).calibrate(calibration)
+    cp = cp4kge.CondKGCP(cp4kge.APS(), ALPHA, groups=cp4kge.by_relation, gamma=0)
+    assert cp.calibrate(calibration).thresholds == plain.thresholds
+    assert not (cp.predict(test) & ~plain.predict(test)).any()
+    # a group without calibration queries gets all candidates
+    cp.calibrate(calibration[calibration.relations < 2])
+    new = test[test.relations == 2]
+    assert torch.equal(cp.predict(new), new.values.isfinite()) and cp.covers(new).all()
+
+    with pytest.raises(ValueError, match="gamma"):
+        cp4kge.CondKGCP(cp4kge.APS(), ALPHA, groups=cp4kge.by_relation, gamma=2)
+    with pytest.raises(NotImplementedError, match="CondKGCP"):
+        cp4kge.evaluate_splits(cp, [(toy.logits, toy.relations, None, toy.answers)])
+
+
 def test_prediction_needs_no_answers(toy):
     cp = cp4kge.Conformal(cp4kge.Softmax(), ALPHA, groups=cp4kge.by_direction)
     known = toy.scores(cp)

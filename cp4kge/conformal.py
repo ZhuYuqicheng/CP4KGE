@@ -13,6 +13,7 @@ with `answers_only`; set sizes and sets can be made batch by batch of queries.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 
 import torch
 from torch import Tensor
@@ -135,9 +136,9 @@ class Conformal:
     def calibrate(self, scores: Scores) -> Conformal:
         """Learns the threshold of every group from queries whose answers are known; and
         first the groups themselves, if the grouping is learned."""
-        answer_scores = _answer_scores(scores)
+        _answer_scores(scores)
         grouping = fitted(self.groups, scores)
-        self.thresholds = _group_quantiles(answer_scores, grouping(scores), self.alpha)
+        self._learn(scores, grouping(scores))
         self.grouping = grouping
         return self
 
@@ -149,7 +150,7 @@ class Conformal:
     def size(self, scores: Scores) -> Tensor:
         """[n] the number of entities in the prediction set of each query."""
         values = _values(scores)
-        thresholds = self._thresholds(scores, values)[:, None]
+        thresholds = self._set_thresholds(scores, values)[:, None]
         sizes = torch.empty(len(scores), dtype=torch.long, device=values.device)
         for rows in _chunks(values):
             sizes[rows] = _in_set(values[rows], thresholds[rows]).sum(1)
@@ -158,7 +159,7 @@ class Conformal:
     def predict(self, scores: Scores) -> Tensor:
         """[n, E] bool: the prediction sets, entity e is in the set of query i."""
         values = _values(scores)
-        return _in_set(values, self._thresholds(scores, values)[:, None])
+        return _in_set(values, self._set_thresholds(scores, values)[:, None])
 
     def evaluate(self, scores: Scores, min_queries: int = 10) -> dict[str, float]:
         """Coverage and size of the prediction sets of queries whose answers are known
@@ -172,33 +173,148 @@ class Conformal:
             min_queries,
         )
 
+    def _learn(self, scores: Scores, groups: Tensor) -> None:
+        """Learns what the predictor keeps of every group, from the calibration queries and
+        the group [n] of each: here the threshold, the conformal quantile of the scores of
+        the answers. A method that learns something else of a group overrides this."""
+        self.thresholds = _group_quantiles(_answer_scores(scores), groups, self.alpha)
+
+    def _set_thresholds(self, scores: Scores, values: Tensor) -> Tensor:
+        """[n] the threshold of the set of each query: the candidates that score at most it
+        are the set (`_in_set`). Here that of the group of the query. A method whose sets
+        depend on the scores `values` [n, E] of the candidates too overrides this, and
+        `covers`, which must say the same of the answer without those scores."""
+        return self._thresholds(scores, values)
+
     def _thresholds(self, scores: Scores, like: Tensor) -> Tensor:
         """[n] the threshold of each query, that of its group, in the precision and on the
         device of the scores `like`; +inf, which gives all candidates, for a group without
         calibration queries."""
-        if self.thresholds is None or self.grouping is None:
+        of_queries = self._of_groups(self.thresholds, scores, math.inf)
+        return torch.tensor(of_queries, dtype=like.dtype, device=like.device)
+
+    def _of_groups(self, learned: dict | None, scores: Scores, default: float) -> list:
+        """What was learned of the group of each query; `default` for a group without
+        calibration queries."""
+        if learned is None or self.grouping is None:
             raise RuntimeError("the predictor is not calibrated: call calibrate first")
-        groups = self.grouping(scores).tolist()
-        thresholds = [self.thresholds.get(group, math.inf) for group in groups]
-        return torch.tensor(thresholds, dtype=like.dtype, device=like.device)
+        return [learned.get(group, default) for group in self.grouping(scores).tolist()]
+
+
+class CondKGCP(Conformal):
+    """Predicate-conditional conformal prediction (CondKGCP; Zhu et al., 2025): one
+    threshold per group of relations, as `Conformal` with `groups=MergedRelations(...)`,
+    and rank calibration (Shi et al., 2024), which makes the sets smaller for a small
+    `gamma`.
+
+    Of every group g, calibration learns k(g): the smallest k such that the answer ranks
+    beyond k in fewer than a fraction alpha of the calibration queries of the group, a
+    fraction eps(g). The set of a query holds the candidates that rank within k(g) and
+    score at most the conformal quantile at level alpha - gamma * eps(g). The rank of a
+    candidate is the number of candidates that score at most what it scores: ties count
+    against it. For example::
+
+        groups = MergedRelations(model.relation_embeddings(), min_size=100)
+        cp = CondKGCP(Softmax(), alpha=0.1, groups=groups)
+
+    If eps(g) were the share of all queries of the group whose answer ranks beyond k(g),
+    the sets would contain the answer with probability >= 1 - alpha - (1 - gamma) *
+    eps(g) within the group: >= 1 - alpha for gamma = 1, and a smaller `gamma` gives
+    smaller sets. Learned from few calibration queries, eps(g) is too low, and the
+    coverage can fall short even for gamma = 1: merging relations keeps the groups large.
+
+    Once calibrated, `top_k` holds k(g) and `top_k_miscoverage` eps(g) of every group,
+    next to `thresholds`.
+    """
+
+    def __init__(
+        self,
+        nonconformity: ScoreFunction,
+        alpha: float,
+        groups: Grouping | LearnedGrouping,
+        gamma: float = 0.01,
+    ):
+        super().__init__(nonconformity, alpha, groups)
+        if not 0 <= gamma <= 1:
+            raise ValueError(f"gamma is {gamma}, not in [0, 1]")
+        self.gamma = gamma
+        self.top_k: dict[int, int] | None = None  # group -> k(g), once calibrated
+        self.top_k_miscoverage: dict[int, float] | None = None  # group -> eps(g)
+
+    def covers(self, scores: Scores) -> Tensor:
+        """[n] bool: the prediction set of the query contains its answer."""
+        ranks = _answer_ranks(scores)
+        # a group without calibration queries: all candidates
+        top_k = self._of_groups(self.top_k, scores, torch.iinfo(torch.long).max)
+        within = ranks <= torch.tensor(top_k, dtype=torch.long, device=ranks.device)
+        return super().covers(scores) & within.to(_answer_scores(scores).device)
+
+    def _learn(self, scores: Scores, groups: Tensor) -> None:
+        answer_scores, ranks = _answer_scores(scores), _answer_ranks(scores)
+        groups = groups.to(answer_scores.device)
+        thresholds: dict[int, float] = {}
+        top_k: dict[int, int] = {}
+        miscoverages: dict[int, float] = {}
+        for group, of_answers, rank in _by_group(groups, answer_scores, ranks.to(groups.device)):
+            n = len(rank)
+            # the answer within k in more than n (1 - alpha) queries: the smallest such k
+            # is the (floor(n (1 - alpha)) + 1)-th smallest rank
+            k = int(rank.kthvalue(min(math.floor(n * (1 - self.alpha) + 1e-9) + 1, n)).values)
+            miscoverage = int((rank > k).sum()) / n
+            top_k[group], miscoverages[group] = k, miscoverage
+            level = self.alpha - self.gamma * miscoverage
+            thresholds[group] = conformal_quantile(of_answers, level)
+        self.thresholds, self.top_k, self.top_k_miscoverage = thresholds, top_k, miscoverages
+
+    def _set_thresholds(self, scores: Scores, values: Tensor) -> Tensor:
+        """[n] the lower of the threshold of the group and of the threshold that keeps the
+        candidates ranked within k(g): those that score below the (k(g) + 1)-th smallest
+        score of the query."""
+        thresholds = super()._set_thresholds(scores, values)
+        num_entities = values.shape[1]
+        of_queries = self._of_groups(self.top_k, scores, num_entities)
+        top_k = torch.tensor(of_queries, dtype=torch.long, device=values.device)
+        top_k = top_k.clamp(max=num_entities)
+        smallest = min(int(top_k.max()) + 1, num_entities) if len(top_k) else 0
+        lowest = torch.full_like(thresholds, -torch.inf)
+        for rows in _chunks(values):  # bounds the memory that finding the lowest scores takes
+            ordered = values[rows].topk(smallest, dim=1, largest=False).values
+            index = top_k[rows, None].clamp(max=smallest - 1)
+            beyond = ordered.gather(1, index).squeeze(1)  # the first score that is not within
+            within = torch.nextafter(beyond, lowest[rows])
+            thresholds[rows] = torch.where(
+                top_k[rows] < num_entities, thresholds[rows].minimum(within), thresholds[rows]
+            )
+        return thresholds
 
 
 def _group_quantiles(scores: Tensor, groups: Tensor, alpha: float) -> dict[int, float]:
     """The conformal quantile of the scores [n] of each group, by the groups [n] of the
     scores."""
+    return {group: conformal_quantile(part, alpha) for group, part in _by_group(groups, scores)}
+
+
+def _by_group(groups: Tensor, *values: Tensor) -> Iterator[tuple]:
+    """(group, its part of each of the values [n], ...) of every group, by the groups [n]."""
     groups, order = groups.sort(stable=True)
     keys, counts = groups.unique_consecutive(return_counts=True)
-    parts = scores[order].split(counts.tolist())
-    return {
-        group: conformal_quantile(part, alpha)
-        for group, part in zip(keys.tolist(), parts, strict=True)
-    }
+    parts = [of_queries[order].split(counts.tolist()) for of_queries in values]
+    return zip(keys.tolist(), *parts, strict=True)
 
 
 def _answer_scores(scores: Scores) -> Tensor:
     if scores.answer_scores is None:
         raise ValueError("the answers of these queries are not known")
     return scores.answer_scores
+
+
+def _answer_ranks(scores: Scores) -> Tensor:
+    if scores.answer_ranks is None:
+        raise ValueError(
+            "the ranks of the answers of these queries are not known: Conformal.score gives "
+            "them with the answers"
+        )
+    return scores.answer_ranks
 
 
 def _values(scores: Scores) -> Tensor:

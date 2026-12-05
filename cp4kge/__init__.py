@@ -1,7 +1,7 @@
 """Conformal prediction for knowledge graph embeddings: prediction sets for link prediction
 queries, from a trained model or from its logits."""
 
-from cp4kge.conformal import Conformal, conformal_quantile
+from cp4kge.conformal import CondKGCP, Conformal, conformal_quantile
 from cp4kge.evaluation import metrics
 from cp4kge.groups import (
     Grouping,
@@ -32,6 +32,7 @@ __all__ = [
     "HEAD",
     "RAPS",
     "TAIL",
+    "CondKGCP",
     "Conformal",
     "Grouping",
     "LearnedGrouping",

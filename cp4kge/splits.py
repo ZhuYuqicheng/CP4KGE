@@ -55,6 +55,12 @@ def evaluate_splits(
     The same `seed` gives the same splits, and the same random numbers of a randomized
     score. Split i is that of `Scores.split` with the generator seed `seed * splits + i`.
     """
+    hooks = ("_learn", "_set_thresholds", "covers")  # else evaluated as `Conformal`
+    if any(getattr(type(cp), hook) is not getattr(Conformal, hook) for hook in hooks):
+        raise NotImplementedError(
+            f"evaluate_splits does not evaluate {type(cp).__name__} yet: calibrate and "
+            "evaluate it split by split (Scores.split)"
+        )
     if splits < 1:
         raise ValueError(f"{splits} splits")
     if not 0 < fraction < 1:
