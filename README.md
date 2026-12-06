@@ -1,5 +1,7 @@
 # CP4KGE: conformal prediction for knowledge graph embeddings
 
+![CP4KGE: a knowledge graph with a missing link, the ranking of a KGE model cut where the prediction set ends, and the prediction set with its true answer](https://raw.githubusercontent.com/ZhuYuqicheng/CP4KGE/main/cp4kge_cover.png)
+
 CP4KGE turns the scores of a **trained** knowledge graph embedding (KGE) model into
 prediction sets that contain the true answer of a link prediction query with a chosen
 probability, for example 90%. Training is not part of it: it starts from trained models.
