@@ -1,25 +1,17 @@
 # Changes
 
-## Unreleased
+## 0.1.0
 
-### Fixed
+The first release, and the first on PyPI. CP4KGE was rewritten before it: it does
+conformal prediction on trained models and needs only PyTorch.
 
-- `Rank` builds its ranks in single precision, whatever the precision of the logits.
-  It built them in the precision of the logits, so ranks of float16 and bfloat16 logits
-  collided, and in float16 every rank above 65,504 became infinite: the sets were not
-  top-k sets. More than 2^24 candidates now raise an error.
+### Coming from the code before the release
 
-## 0.2.0
+Before this release, the code of the repository was installed from a clone and imported
+as `kgcp`, a module name that differed from the name of the package. Now the package and
+the module are both `cp4kge`, and the interface is new:
 
-The first release on PyPI. CP4KGE was rewritten: it does conformal prediction on trained
-models and needs only PyTorch.
-
-### Coming from 0.1
-
-Version 0.1 was installed from the repository and imported as `kgcp`. Version 0.2 is
-imported as `cp4kge`, and its interface is new:
-
-| 0.1 (`import kgcp`) | 0.2 (`import cp4kge`) |
+| Before (`import kgcp`) | 0.1.0 (`import cp4kge`) |
 |---|---|
 | `kgcp.LibKGE(file)`, which needed LibKGE installed from a clone | `cp4kge.load(name)`: the checkpoints of LibKGE are read and scored with PyTorch alone |
 | `kgcp.PyKEEN(model, dataset)` | No PyKEEN backend: compute the logits with PyKEEN, and pass them to `Conformal.score` |
@@ -53,5 +45,6 @@ in separate steps; prediction needs no answers.
 ### What is gone
 
 Training and tuning of models, the vendored LibKGE, the PyKEEN backend, and the notebooks
-are not part of the package any more. The last state of version 0.1 is the tag `v0.1.0`
-of the repository.
+are not part of the package. The code before the rewrite is in `old/` of the repository,
+and its last state is commit
+[`ff29453`](https://github.com/ZhuYuqicheng/CP4KGE/tree/ff29453).

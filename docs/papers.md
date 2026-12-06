@@ -39,7 +39,7 @@ CP4KGE itself:
 @software{zhu-2026-cp4kge,
     title = "{CP4KGE}: Conformal Prediction for Knowledge Graph Embeddings",
     author = "Zhu, Yuqicheng",
-    version = "0.2.0",
+    version = "0.1.0",
     url = "https://github.com/ZhuYuqicheng/CP4KGE",
     license = "MIT",
 }
