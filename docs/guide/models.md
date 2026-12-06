@@ -40,6 +40,16 @@ model = cp4kge.load("wnrr-complex", data="/scratch/kge")
 model = cp4kge.load("runs/best.pt", dataset_folder="runs/my-dataset")
 ```
 
+`load` reads every model that CP4KGE supports, and returns a link prediction model
+({py:class}`cp4kge.Model`) or a model of an uncertain knowledge graph
+({py:class}`cp4kge.UncertainModel`), by the kind of the checkpoint. If your code needs
+one of the two, say so with `kind`: a model of the other class is then refused, and a
+type checker knows the class of the result.
+
+```{code-block} python
+model = cp4kge.load("wnrr-complex", kind=cp4kge.Model)
+```
+
 ## Which models can be loaded
 
 A link prediction model is a checkpoint of [LibKGE](https://github.com/uma-pi1/kge) of one

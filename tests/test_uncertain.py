@@ -111,6 +111,12 @@ def test_what_is_refused(tmp_path):
     file = tmp_path / "models" / f"{name}.pt"
     with pytest.raises(ValueError, match=r"cp4kge\.UncertainModel"):
         cp4kge.Model(file)
+    # `kind` says which class the model is to be
+    assert isinstance(cp4kge.load(file, kind=cp4kge.UncertainModel), cp4kge.UncertainModel)
+    with pytest.raises(ValueError, match=r"cp4kge\.UncertainModel"):
+        cp4kge.load(file, kind=cp4kge.Model)
+    with pytest.raises(TypeError, match="kind"):
+        cp4kge.load(file, kind=str)
     model = cp4kge.UncertainModel(file)
     with pytest.raises(ValueError, match="not one of the 9"):
         model.confidence(torch.tensor([[0, 0, E]]))

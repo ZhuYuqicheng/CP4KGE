@@ -61,8 +61,12 @@ For a model of your own, pass the confidences that it predicts to
 {py:meth}`~cp4kge.UnKGCP.score` as a tensor: the predictor needs no more of a model.
 
 {py:func}`cp4kge.load` returns a link prediction model or a model of an uncertain
-knowledge graph, by the kind of the checkpoint. If you check your code with a type
-checker, tell it which: `assert isinstance(model, cp4kge.UncertainModel)`.
+knowledge graph, by the kind of the checkpoint. With `kind`, it refuses a model of the
+other class, and a type checker knows the class of the result:
+
+```python
+model = cp4kge.load("ppi5k-ukge_logi-seed0", kind=cp4kge.UncertainModel)
+```
 
 ## Residual scores
 

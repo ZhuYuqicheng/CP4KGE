@@ -20,7 +20,7 @@ from collections import OrderedDict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, overload
 
 import torch
 from torch import Tensor
@@ -376,9 +376,37 @@ class _Batches(Sequence):
         return self.model.batch(self.queries[start : start + self.batch_size], known=self.known)
 
 
+@overload
 def load(
     model: str | os.PathLike,
     *,
+    kind: type[Model],
+    device: torch.device | str = "cpu",
+    data: str | os.PathLike | None = None,
+    dataset_folder: str | os.PathLike | None = None,
+) -> Model: ...
+@overload
+def load(
+    model: str | os.PathLike,
+    *,
+    kind: type[UncertainModel],
+    device: torch.device | str = "cpu",
+    data: str | os.PathLike | None = None,
+    dataset_folder: str | os.PathLike | None = None,
+) -> UncertainModel: ...
+@overload
+def load(
+    model: str | os.PathLike,
+    *,
+    kind: None = None,
+    device: torch.device | str = "cpu",
+    data: str | os.PathLike | None = None,
+    dataset_folder: str | os.PathLike | None = None,
+) -> Model | UncertainModel: ...
+def load(
+    model: str | os.PathLike,
+    *,
+    kind: type[Model] | type[UncertainModel] | None = None,
     device: torch.device | str = "cpu",
     data: str | os.PathLike | None = None,
     dataset_folder: str | os.PathLike | None = None,
@@ -398,10 +426,16 @@ def load(
 
         model = cp4kge.load("wnrr-complex", device="cuda")
 
-    A type checker cannot tell from a name which of the two a model is: tell it with
-    `assert isinstance(model, cp4kge.Model)`, or make the model of its class from the
-    path of its file, `cp4kge.Model(file)` or `cp4kge.UncertainModel(file)`.
+    `kind` is optional: the class that the model is to be, `Model` or `UncertainModel`. A
+    model of the other class is then refused. It also tells a type checker the class of
+    the result, which it cannot read off a name::
+
+        model = cp4kge.load("cn15k-ukge_logi-seed0", kind=cp4kge.UncertainModel)
     """
+    from cp4kge.uncertain import UncertainModel  # it imports this module
+
+    if kind not in (None, Model, UncertainModel):
+        raise TypeError(f"kind is {kind!r}, not cp4kge.Model or cp4kge.UncertainModel")
     file = Path(model)
     if not file.is_file():
         if file.suffix == ".pt" or len(file.parts) != 1:
@@ -415,13 +449,10 @@ def load(
                 "downloads with `data` or the environment variable CP4KGE_HOME"
             )
     checkpoint = _read(file)
-    if checkpoint["config"].options["model"] in CONFIDENCE_KINDS:
-        from cp4kge.uncertain import UncertainModel  # it imports this module
-
-        return UncertainModel(
-            file, dataset_folder=dataset_folder, device=device, _checkpoint=checkpoint
-        )
-    return Model(file, dataset_folder=dataset_folder, device=device, _checkpoint=checkpoint)
+    uncertain = checkpoint["config"].options["model"] in CONFIDENCE_KINDS
+    # a model of the other class than `kind`: its class says so
+    made: type[Model] | type[UncertainModel] = kind or (UncertainModel if uncertain else Model)
+    return made(file, dataset_folder=dataset_folder, device=device, _checkpoint=checkpoint)
 
 
 def data_folder(data: str | os.PathLike | None = None) -> Path:
