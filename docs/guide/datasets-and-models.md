@@ -182,7 +182,17 @@ from the repositories of [UKGE](https://github.com/stasl0217/UKGE) and
 |---|---|---|
 | The 24 of standard benchmarks | The authors of LibKGE, on their server | None stated for the files; LibKGE, the software, is MIT |
 | The 45 of small benchmarks | [Hugging Face](https://huggingface.co/Yuqicheng/CP4KGE-models) | MIT; the names of entities and relations in the files stay under the terms of their datasets |
-| The 60 of uncertain knowledge graphs | The same repository: the models of UnKGCP, converted | None stated for these files |
+| The 60 of uncertain knowledge graphs | The same repository: the models of UnKGCP, converted | MIT; the names of entities and relations in the files stay under the terms of their datasets |
 
 A model was trained on its dataset, and holds the names of the entities and relations of
-that dataset.
+that dataset. The MIT License of the models on Hugging Face covers their weights; the
+names keep the terms of the dataset, such as CC BY-SA 4.0 for those of CN15k
+(ConceptNet).
+
+If you use or share these models, credit their sources as their terms ask: the datasets
+above, and STRING with its version (10.5, as UKGE cites it) for the models of PPI5k. The
+60 models of uncertain knowledge graphs were trained with the code of
+[UKGE](https://github.com/stasl0217/UKGE),
+[PASSLEAF](https://github.com/Franklyncc/PASSLEAF) and
+[BEUrRE](https://github.com/stasl0217/beurre), which states no licence; cite those papers
+and UnKGCP (see [](../papers.md)).
