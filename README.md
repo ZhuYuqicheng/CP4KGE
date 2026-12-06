@@ -21,6 +21,10 @@ and one column per entity. For uncertain knowledge graphs, whose triples have a
 confidence, it loads 60 models (UKGE, PASSLEAF, BEUrRE) and gives prediction intervals for
 the confidence of a triple.
 
+**Demo:** <https://zhuyuqicheng.github.io/CP4KGE/> explains, in the browser, how
+conformal prediction turns the ranking of a trained model into a prediction set, step by
+step on the outputs of a real model.
+
 ## Install
 
 CP4KGE needs Python 3.10 or newer and PyTorch 2.0 or newer.

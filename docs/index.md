@@ -11,7 +11,9 @@ many of its top entities to trust. CP4KGE turns the scores of a **trained** mode
 you choose, for example 90%.
 
 The guarantee comes from conformal prediction. It holds for any model, and needs only
-some held-out queries whose answers are known to calibrate on.
+some held-out queries whose answers are known to calibrate on. The
+[demo](https://zhuyuqicheng.github.io/CP4KGE/) shows it step by step, in the browser, on
+the outputs of a real model.
 
 ```{code-block} python
 import cp4kge
