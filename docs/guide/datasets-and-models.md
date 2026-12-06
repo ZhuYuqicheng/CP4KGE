@@ -151,7 +151,38 @@ opened in text mode, which is the default of `open`.
 A model is a PyTorch checkpoint in the format of LibKGE. {py:func}`cp4kge.load` reads
 it without LibKGE.
 
-## Licenses
+## Sources and terms
 
-The datasets and the models are not covered by the license of CP4KGE. They come from
-their sources, under their terms.
+The datasets and the models are not covered by the license of CP4KGE, and CP4KGE does not
+hold them: it downloads each file from its source. The tables say what the sources state
+about the terms of use, as read in December 2026. Check them before you use a dataset or
+a model, in particular outside research. Where a source states no licence, that is what
+the table says: it does not mean that the files are free of rights.
+
+| Dataset | From | Terms that the sources state |
+|---|---|---|
+| `fb15k` | Bordes et al. (2013), from Freebase | CC BY 2.5; the readme of the download says so |
+| `fb15k-237` | Toutanova and Chen (2015), Microsoft Research, from FB15k | The Microsoft Research Data License Agreement, which is a file of the download: use and distribution "for non-commercial or research purposes only", and distribution under the same terms |
+| `wn18` | Bordes et al. (2013), from WordNet 3.0 | The license of WordNet 3.0, which is a file of the download |
+| `wnrr` | Dettmers et al. (2018), from WN18 | None stated for the dataset; WN18 is under the license of WordNet 3.0 |
+| `nations` | Kemp et al. (2006), from the Dimensionality of Nations data of Rummel | None stated |
+| `umls` | Kemp et al. (2006), from the UMLS Semantic Network of the US National Library of Medicine | None stated for the dataset; the Semantic Network has terms of the Library, which ask for attribution |
+| `kinship` | Kemp et al. (2006), from the Alyawarra kinship data of Denham | None stated for the dataset; Denham publishes the Alyawarra data under CC BY-NC-ND 3.0 |
+| `cn15k` | Chen et al. (2019), from ConceptNet | None stated for the dataset; the data of ConceptNet is CC BY-SA 4.0 |
+| `nl27k` | Chen et al. (2019), from NELL | None stated, for the dataset or for NELL |
+| `ppi5k` | Chen et al. (2019), from STRING | None stated for the dataset; the data of STRING is CC BY 4.0 |
+
+The first seven are downloaded from the dataset server of
+[LibKGE](https://github.com/uma-pi1/kge), which adds the names of the entities
+(`entity_strings.del`) and states no terms of its own for the datasets; the last three
+from the repositories of [UKGE](https://github.com/stasl0217/UKGE) and
+[BEUrRE](https://github.com/stasl0217/beurre), which state no licence.
+
+| Models | From | Terms that the sources state |
+|---|---|---|
+| The 24 of standard benchmarks | The authors of LibKGE, on their server | None stated for the files; LibKGE, the software, is MIT |
+| The 45 of small benchmarks | [Hugging Face](https://huggingface.co/Yuqicheng/CP4KGE-models) | MIT; the names of entities and relations in the files stay under the terms of their datasets |
+| The 60 of uncertain knowledge graphs | The same repository: the models of UnKGCP, converted | None stated for these files |
+
+A model was trained on its dataset, and holds the names of the entities and relations of
+that dataset.
