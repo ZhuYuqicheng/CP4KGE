@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any, overload
 import torch
 from torch import Tensor
 
-from cp4kge.hub import data_folder
+from cp4kge.hub import DATASETS, MODELS, data_folder
 from cp4kge.scorers import SCORERS
 from cp4kge.scores import HEAD, TAIL
 
@@ -462,10 +462,19 @@ def load(
         folder = data_folder(data) / "models"
         file = folder / f"{model}.pt"
         if not file.is_file():
+            if str(model) not in MODELS:
+                what = (
+                    "a dataset, not a model" if str(model) in DATASETS else "no model to download"
+                )
+                raise FileNotFoundError(
+                    f"no model {model} in {folder}, and {model} is {what}: `cp4kge list models` "
+                    "shows the models"
+                )
+            there = "" if data is None else f" --dir {data}"
             raise FileNotFoundError(
-                f"no model {model} in {folder}: download it with `cp4kge download {model}` "
-                f"(in Python, cp4kge.download({str(model)!r})), or name the folder of your "
-                "downloads with `data` or the environment variable CP4KGE_HOME"
+                f"no model {model} in {folder}: download it with `cp4kge download {model}{there}` "
+                "(in Python, cp4kge.download), or name the folder of your downloads with "
+                "`data` or the environment variable CP4KGE_HOME"
             )
     checkpoint = _read(file)
     uncertain = checkpoint["config"].options["model"] in CONFIDENCE_KINDS
@@ -503,9 +512,12 @@ def _dataset(
     for split in SPLITS:
         file = folder / f"{split}.txt"
         if not file.is_file():
+            command = f"`cp4kge download {folder.name} --dir {folder.parent.parent}`"
+            download = (
+                f"download the dataset with {command}, or " if folder.name in DATASETS else ""
+            )
             raise FileNotFoundError(
-                f"no file {file}: download the dataset with `cp4kge download {folder.name}`, "
-                "or name its folder with `dataset_folder`"
+                f"no file {file}: {download}name the folder of the dataset with `dataset_folder`"
             )
         rows, fourth = [], []
         with open(file, encoding="utf-8") as lines:  # text mode: \r\n is read as \n

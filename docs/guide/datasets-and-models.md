@@ -27,7 +27,7 @@ cp4kge download wnrr               # one dataset
 cp4kge download wnrr cn15k         # several
 ```
 
-The ten datasets take 53 MB.
+The ten datasets are a download of 53 MB, and take 115 MB on disk.
 
 Four datasets are standard link prediction benchmarks, from the dataset server of
 [LibKGE](https://github.com/uma-pi1/kge):
@@ -75,7 +75,7 @@ cp4kge download --dataset nations --seed 1 2       # two seeds of each model of 
 cp4kge download --all                              # all 129 models and ten datasets, 4.0 GB
 ```
 
-Names, `--dataset`, `--model` and `--seed` add up: the options together select the models
+Names come before the options. Names, `--dataset`, `--model` and `--seed` add up: the options together select the models
 of these datasets, kinds and seeds, and what is given by name is downloaded as well. The
 dataset of a model is downloaded with it.
 

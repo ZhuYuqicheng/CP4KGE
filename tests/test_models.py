@@ -441,10 +441,16 @@ def test_where_models_are_found(tmp_path, monkeypatch):
         FileNotFoundError, match=r"no model wnrr-complex in .*cp4kge download wnrr-complex"
     ):
         cp4kge.load("wnrr-complex")
+    with pytest.raises(FileNotFoundError, match=r"cp4kge download wnrr-complex --dir .*home"):
+        cp4kge.load("wnrr-complex", data=tmp_path / "home")
+    with pytest.raises(FileNotFoundError, match="wnrr is a dataset, not a model"):
+        cp4kge.load("wnrr")
     with pytest.raises(FileNotFoundError, match="no checkpoint file"):
         cp4kge.load(tmp_path / "nothing.pt")
     # a file that is not where downloads are stored needs the folder of its dataset
-    with pytest.raises(FileNotFoundError, match=r"no file .*train.txt.*cp4kge download toy"):
+    with pytest.raises(
+        FileNotFoundError, match=r"no file .*train.txt: name the folder of the dataset"
+    ):
         cp4kge.load(elsewhere)
     assert cp4kge.Model(file).name == name  # the class itself takes a file
 

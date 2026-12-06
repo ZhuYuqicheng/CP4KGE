@@ -170,6 +170,19 @@ def test_condkgcp(toy):
         cp4kge.CondKGCP(cp4kge.APS(), ALPHA, groups=cp4kge.by_relation, gamma=2)
 
 
+def test_predictors_print_what_they_are(toy):
+    cp = cp4kge.Conformal(cp4kge.Softmax(), 0.1, groups=cp4kge.by_relation)
+    assert repr(cp) == "Conformal(Softmax(), alpha=0.1, groups=by_relation; not calibrated)"
+    cp.calibrate(toy.scores(cp))
+    assert repr(cp) == "Conformal(Softmax(), alpha=0.1, groups=by_relation; calibrated: 5 groups)"
+    merged = cp4kge.MergedRelations(torch.zeros(5, 2), min_size=3)
+    assert repr(merged) == "MergedRelations(5 relations, min_size=3)"
+    assert repr(cp4kge.UnKGCP(cp4kge.AbsoluteResidual(), 0.1, merged)) == (
+        "UnKGCP(AbsoluteResidual(), alpha=0.1, groups=MergedRelations(5 relations, min_size=3); "
+        "not calibrated)"
+    )
+
+
 def test_prediction_needs_no_answers(toy):
     cp = cp4kge.Conformal(cp4kge.Softmax(), ALPHA, groups=cp4kge.by_direction)
     known = toy.scores(cp)

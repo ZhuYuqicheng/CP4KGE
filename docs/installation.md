@@ -60,13 +60,15 @@ The tests take a few seconds. Tests that need a GPU are skipped on a machine wit
 and the test that builds this documentation is skipped if Sphinx is not installed.
 
 Tests of downloaded models, and of the examples of the pages that load one, are skipped
-until the models are downloaded. The small ones are enough for all of them on a CPU:
+until the models are downloaded. The small ones and one model of an uncertain knowledge
+graph are enough for the examples of all pages, on a CPU (33 MB):
 
 ```bash
-cp4kge download --dataset nations umls kinship
+cp4kge download ppi5k-ukge_logi-seed0 --dataset nations umls kinship
 ```
 
-The models of the large benchmarks are checked on a GPU only.
+The models of the large benchmarks are checked on a GPU only, and each model of an
+uncertain knowledge graph once it is downloaded.
 
 ## Build this documentation
 
@@ -77,5 +79,7 @@ clone, install Sphinx with the theme and the Markdown parser, and run it:
 pip install --group docs
 sphinx-build -W docs docs/_build/html
 ```
+
+Sphinx 9 needs Python 3.11 or newer.
 
 `-W` makes a warning, such as a broken link, fail the build.

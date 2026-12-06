@@ -13,7 +13,9 @@ cd CP4KGE
 pip install -e . --group dev --group docs
 ```
 
-`--group` needs pip 25.1 or newer; the groups are listed in `pyproject.toml`.
+`--group` needs pip 25.1 or newer; the groups are listed in `pyproject.toml`. The
+documentation needs Python 3.11 or newer (Sphinx 9): with Python 3.10, leave out
+`--group docs`.
 
 ## Checks
 
@@ -27,8 +29,9 @@ sphinx-build -W docs docs/_build/html   # the documentation, without a warning
 ```
 
 Tests of downloaded models are skipped until the models are there:
-`cp4kge download --dataset nations umls kinship` gets the small ones (32 MB), which are
-enough on a CPU.
+`cp4kge download ppi5k-ukge_logi-seed0 --dataset nations umls kinship` gets the small
+ones and one model of an uncertain knowledge graph (33 MB), which are enough for the
+examples of all pages on a CPU.
 
 ## Conventions
 

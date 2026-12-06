@@ -46,6 +46,7 @@ import sys
 import tarfile
 import urllib.error
 import urllib.request
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
@@ -73,11 +74,15 @@ def data_folder(data: str | os.PathLike | None = None) -> Path:
     set)."""
     home = data or os.environ.get("CP4KGE_HOME")
     if home:
-        return Path(home)
-    if (ROOT / "pyproject.toml").is_file():  # the source folder, not an installed copy
+        return Path(home).expanduser()
+    try:  # the source folder of cp4kge, not an installed copy
+        clone = 'name = "cp4kge"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    except OSError:
+        clone = False
+    if clone:
         return ROOT / "data"
     cache = os.environ.get("XDG_CACHE_HOME")
-    return (Path(cache) if cache else Path.home() / ".cache") / "cp4kge"
+    return (Path(cache).expanduser() if cache else Path.home() / ".cache") / "cp4kge"
 
 
 def megabytes(size: int) -> str:
@@ -89,24 +94,31 @@ def fetch(url: str, target: Path, sha256: str, size: int) -> None:
     """Downloads `url` to `target`, which gets its name once its SHA-256 is checked: a
     file that is there is complete. What a download that fails leaves is removed."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    part = target.with_name(f"{target.name}.part")
+    # a name of its own: two processes that download the same file do not share it
+    part = target.with_name(f"{target.name}.{uuid.uuid4().hex}.part")
     digest, done = hashlib.sha256(), 0
     progress = sys.stderr.isatty()  # a line that is rewritten: not in the log of a batch job
     try:
-        with urllib.request.urlopen(url) as response, open(part, "wb") as file:
+        with urllib.request.urlopen(url, timeout=60) as response, open(part, "xb") as file:
             while chunk := response.read(1 << 20):
                 file.write(chunk)
                 digest.update(chunk)
                 done += len(chunk)
                 if progress:
                     print(f"\r  {done / size:4.0%} of {megabytes(size)}", end="", file=sys.stderr)
-    except OSError as error:  # no network, a server that does not answer, a full disk
+    except urllib.error.HTTPError as error:  # the server answers, without the file
         part.unlink(missing_ok=True)
+        raise OSError(f"could not download {url}: HTTP {error.code} {error.reason}") from error
+    except (urllib.error.URLError, ConnectionError, TimeoutError) as error:
+        part.unlink(missing_ok=True)  # no network, or a server that does not answer
         reason = getattr(error, "reason", None) or error
         raise ConnectionError(
             f"could not download {url}: {reason}. Downloads need the network; on a machine "
             "without it, copy the folder of the downloads from one that has it"
         ) from error
+    except OSError as error:  # the file cannot be written: a full disk, no permission
+        part.unlink(missing_ok=True)
+        raise OSError(f"could not write {part}: {error}") from error
     except BaseException:  # interrupted
         part.unlink(missing_ok=True)
         raise
@@ -148,8 +160,7 @@ class Dataset:
     def download(self, home: Path) -> None:
         """Downloads the dataset into a folder that gets its name once it is complete."""
         folder = self.path(home)
-        incomplete = folder.with_name(f"{self.name}.part")
-        shutil.rmtree(incomplete, ignore_errors=True)
+        incomplete = folder.with_name(f"{self.name}.{uuid.uuid4().hex}.part")  # of its own
         incomplete.mkdir(parents=True)
         try:
             self.fill(incomplete)
@@ -159,7 +170,12 @@ class Dataset:
         except BaseException:
             shutil.rmtree(incomplete, ignore_errors=True)
             raise
-        incomplete.rename(folder)
+        try:
+            incomplete.rename(folder)
+        except OSError:  # another process has downloaded it in the meantime
+            shutil.rmtree(incomplete, ignore_errors=True)
+            if not folder.is_dir():
+                raise
 
 
 @dataclass(frozen=True)

@@ -11,10 +11,10 @@
     cp4kge download --dataset ppi5k --seed 0     # one seed of each model of PPI5k
     cp4kge download --all                        # every model and dataset
 
-`python -m cp4kge` is the same command. Names, --dataset, --model and --seed add up: the
-options together select the models of these datasets, kinds and seeds (--seed alone: these
-seeds of every model that has seeds), and what is named is downloaded as well. The dataset
-of a model is downloaded with it.
+`python -m cp4kge` is the same command. Names come before the options. Names, --dataset,
+--model and --seed add up: the options together select the models of these datasets, kinds
+and seeds (--seed alone: these seeds of every model that has seeds), and what is named is
+downloaded as well. The dataset of a model is downloaded with it.
 
 Downloads are stored in the folder of `cp4kge.data_folder`: --dir, else the environment
 variable CP4KGE_HOME, else `data/` of a clone of the repository, else `~/.cache/cp4kge`.
@@ -49,7 +49,10 @@ def main(arguments: Sequence[str] | None = None) -> None:
         "download",
         parents=[where],
         help="download models, with their datasets, or datasets",
-        epilog="Example: cp4kge download wnrr-complex. `cp4kge list` shows the names.",
+        usage="cp4kge download [NAME ...] [--dataset DATASET ...] [--model MODEL ...] "
+        "[--seed SEED ...] [--all] [--dir DIR]",
+        epilog="Example: cp4kge download wnrr-complex. Names come before the options. "
+        "`cp4kge list` shows the names.",
     )
     download.add_argument("names", nargs="*", metavar="NAME", help="a model or a dataset")
     download.add_argument(

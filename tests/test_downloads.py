@@ -3,6 +3,7 @@ the network."""
 
 import re
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -80,6 +81,7 @@ def test_select():
 def test_where_downloads_are_stored(tmp_path, monkeypatch):
     monkeypatch.delenv("CP4KGE_HOME", raising=False)
     assert cp4kge.data_folder(tmp_path) == tmp_path
+    assert cp4kge.data_folder("~/kge") == Path.home() / "kge"
     assert cp4kge.data_folder() == hub.ROOT / "data"  # the tests run from the repository
     monkeypatch.setattr(hub, "ROOT", tmp_path)  # installed: no repository around the package
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
