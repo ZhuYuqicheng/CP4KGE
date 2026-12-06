@@ -5,6 +5,9 @@ type: software
 authors:
   - family-names: Zhu
     given-names: Yuqicheng
+    affiliation: University of Oslo
+    orcid: "https://orcid.org/0000-0001-5845-5401"
+version: 0.2.0
 repository-code: "https://github.com/ZhuYuqicheng/CP4KGE"
 license: MIT
 preferred-citation:
@@ -13,6 +16,7 @@ preferred-citation:
   authors:
     - family-names: Zhu
       given-names: Yuqicheng
+      orcid: "https://orcid.org/0000-0001-5845-5401"
     - family-names: Potyka
       given-names: Nico
     - family-names: Pan
