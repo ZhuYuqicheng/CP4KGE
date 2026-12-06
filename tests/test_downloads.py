@@ -1,8 +1,12 @@
 """The catalogs of what is downloaded, and the command line. Nothing is downloaded from
 the network."""
 
+import errno
+import io
 import re
+import ssl
 from collections import Counter
+from http.client import IncompleteRead
 from pathlib import Path
 
 import pytest
@@ -125,3 +129,49 @@ def test_downloads_are_checked_and_leave_nothing_behind(tmp_path, monkeypatch, c
     assert "nations" in printed and "downloaded" in printed and "datasets, stored in" in printed
     with pytest.raises(SystemExit):
         main(["download", "--dir", str(tmp_path)])  # nothing named
+
+
+class _CutOff:
+    """A response whose connection is cut off after the first chunk."""
+
+    def __init__(self, error: BaseException):
+        self.error, self.calls = error, 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self, size: int) -> bytes:
+        self.calls += 1
+        if self.calls > 1:
+            raise self.error
+        return b"0"
+
+
+@pytest.mark.parametrize(
+    "error", [ssl.SSLEOFError("EOF occurred in violation of protocol"), IncompleteRead(b"0", 9)]
+)
+def test_connection_cut_off(tmp_path, monkeypatch, error):
+    """A download cut off on the way fails as one without the network, not as a file that
+    cannot be written, and leaves no part of the file."""
+    monkeypatch.setattr(hub.urllib.request, "urlopen", lambda url, timeout: _CutOff(error))
+    with pytest.raises(ConnectionError, match="could not download"):
+        hub.fetch("https://example.org/m.pt", tmp_path / "m.pt", "0" * 64, 10)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_cannot_write(tmp_path, monkeypatch):
+    """A file that cannot be written, such as on a full disk, fails as such, and not as a
+    download without the network."""
+
+    class Full(io.BytesIO):
+        def write(self, data) -> int:
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(hub.urllib.request, "urlopen", lambda url, timeout: _CutOff(EOFError()))
+    monkeypatch.setattr(hub, "open", lambda file, mode: Full(), raising=False)
+    with pytest.raises(OSError, match=r"could not write .*No space left") as error:
+        hub.fetch("https://example.org/m.pt", tmp_path / "m.pt", "0" * 64, 10)
+    assert not isinstance(error.value, ConnectionError)

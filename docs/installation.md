@@ -61,7 +61,7 @@ and the test that builds this documentation is skipped if Sphinx is not installe
 
 Tests of downloaded models, and of the examples of the pages that load one, are skipped
 until the models are downloaded. The small ones and one model of an uncertain knowledge
-graph are enough for the examples of all pages, on a CPU (33 MB):
+graph are enough for the examples of all pages, on a CPU (42 MB):
 
 ```bash
 cp4kge download ppi5k-ukge_logi-seed0 --dataset nations umls kinship

@@ -40,6 +40,7 @@ needs only Python: `cp4kge download` (see `cp4kge.cli`) is its command line.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import os
 import shutil
 import sys
@@ -98,27 +99,35 @@ def fetch(url: str, target: Path, sha256: str, size: int) -> None:
     part = target.with_name(f"{target.name}.{uuid.uuid4().hex}.part")
     digest, done = hashlib.sha256(), 0
     progress = sys.stderr.isatty()  # a line that is rewritten: not in the log of a batch job
+    writing = True  # whether an error now is one of the file, not of the network
     try:
-        with urllib.request.urlopen(url, timeout=60) as response, open(part, "xb") as file:
-            while chunk := response.read(1 << 20):
-                file.write(chunk)
-                digest.update(chunk)
-                done += len(chunk)
-                if progress:
-                    print(f"\r  {done / size:4.0%} of {megabytes(size)}", end="", file=sys.stderr)
+        with open(part, "xb") as file:
+            writing = False
+            with urllib.request.urlopen(url, timeout=60) as response:
+                while chunk := response.read(1 << 20):
+                    writing = True
+                    file.write(chunk)
+                    writing = False
+                    digest.update(chunk)
+                    done += len(chunk)
+                    if progress:
+                        print(
+                            f"\r  {done / size:4.0%} of {megabytes(size)}", end="", file=sys.stderr
+                        )
+            writing = True  # closing the file writes what is left
     except urllib.error.HTTPError as error:  # the server answers, without the file
         part.unlink(missing_ok=True)
         raise OSError(f"could not download {url}: HTTP {error.code} {error.reason}") from error
-    except (urllib.error.URLError, ConnectionError, TimeoutError) as error:
-        part.unlink(missing_ok=True)  # no network, or a server that does not answer
+    except (OSError, http.client.HTTPException) as error:
+        part.unlink(missing_ok=True)
+        if writing:  # a full disk, no permission
+            raise OSError(f"could not write {part}: {error}") from error
+        # no network, a server that does not answer, or a connection cut off on the way
         reason = getattr(error, "reason", None) or error
         raise ConnectionError(
             f"could not download {url}: {reason}. Downloads need the network; on a machine "
             "without it, copy the folder of the downloads from one that has it"
         ) from error
-    except OSError as error:  # the file cannot be written: a full disk, no permission
-        part.unlink(missing_ok=True)
-        raise OSError(f"could not write {part}: {error}") from error
     except BaseException:  # interrupted
         part.unlink(missing_ok=True)
         raise

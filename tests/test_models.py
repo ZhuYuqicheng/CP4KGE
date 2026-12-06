@@ -17,7 +17,7 @@ import torch
 import cp4kge
 from conftest import SCORES, available
 from cp4kge import HEAD, TAIL, models
-from cp4kge.models import _Config, _read, _read_restricted
+from cp4kge.models import _Config, _dataset, _read, _read_restricted
 
 E, R = 12, 3  # entities, relations
 KINDS = ("distmult", "complex", "rescal", "transe", "rotate", "conve")
@@ -374,14 +374,18 @@ def test_batches(tmp_path):
 
     batches = model.batches("test", known=["train", "valid"], batch_size=7)
     assert len(batches) == math.ceil(len(queries) / 7)
-    assert torch.equal(batches[1][0], logits[7:14]) and torch.equal(batches[-1][3], answers[-1:])
+    # logits of another batch size differ by rounding, of single precision at the size of
+    # the largest logits: the same known answers, close logits
+    assert torch.equal(batches[1][0].isneginf(), logits[7:14].isneginf())
+    assert torch.allclose(batches[1][0], logits[7:14], atol=1e-5)
+    assert torch.equal(batches[-1][3], answers[-1:])
     assert [len(batch[0]) for batch in batches[1:3]] == [7, 7]
     with pytest.raises(IndexError):
         batches[len(batches)]
     for _ in range(2):  # it can be read again
         parts = list(batches)
         assert [len(part[0]) for part in parts[:-1]] == [7] * (len(parts) - 1)
-        assert torch.allclose(torch.cat([part[0] for part in parts]), logits)
+        assert torch.allclose(torch.cat([part[0] for part in parts]), logits, atol=1e-5)
         assert torch.equal(torch.cat([part[3] for part in parts]), answers)
     assert model.batch(queries[:0], known=[])[0].shape == (0, E)
     assert model.batch(cp4kge.Queries(*_parts(queries)[:3]), known=[])[3] is None
@@ -459,6 +463,19 @@ def test_where_models_are_found(tmp_path, monkeypatch):
     link.symlink_to(elsewhere)
     (tmp_path / "linked" / "datasets").symlink_to(tmp_path / "home" / "datasets")
     assert cp4kge.load("link", data=tmp_path / "linked").name == "link"
+
+
+def test_missing_dataset(tmp_path):
+    """The command to download a missing dataset is given only for a folder where that
+    command stores it: <dir>/datasets/<name>."""
+    with pytest.raises(
+        FileNotFoundError, match=r"cp4kge download nations --dir .*elsewhere`, or name"
+    ):
+        _dataset(tmp_path / "elsewhere" / "datasets" / "nations", None, None)
+    for folder in (tmp_path / "kg" / "nations", Path("nations")):
+        with pytest.raises(FileNotFoundError, match=r"train.txt: name the folder") as error:
+            _dataset(folder, None, None)
+        assert "cp4kge download" not in str(error.value)
 
 
 def test_what_is_refused(tmp_path):
