@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterator
+from typing import Any
 
 import torch
 from torch import Tensor
@@ -63,6 +64,9 @@ class Conformal:
         self.groups = groups
         self.grouping: Grouping | None = None  # `groups`, fitted if learned; once calibrated
         self.thresholds: dict[int, float] | None = None  # group -> threshold, once calibrated
+
+    def __repr__(self) -> str:
+        return _repr(self, self.nonconformity, alpha=self.alpha, groups=self.groups)
 
     @torch.no_grad()
     def score(
@@ -269,6 +273,10 @@ class CondKGCP(Conformal):
         self.top_k: dict[int, int] | None = None  # group -> k(g), once calibrated
         self.top_k_miscoverage: dict[int, float] | None = None  # group -> eps(g)
 
+    def __repr__(self) -> str:
+        options = {"alpha": self.alpha, "groups": self.groups, "gamma": self.gamma}
+        return _repr(self, self.nonconformity, **options)
+
     def _learn(self, scores: Scores, groups: Tensor) -> None:
         answer_scores, ranks = _answer_scores(scores), _answer_ranks(scores)
         groups = groups.to(answer_scores.device)
@@ -292,6 +300,18 @@ class CondKGCP(Conformal):
         everything = torch.iinfo(torch.long).max
         device = scores.relations.device
         return self._of_groups(self.top_k, scores, everything, torch.long, device)
+
+
+def _repr(predictor: Any, score: Any, **options: Any) -> str:
+    """A predictor as it is made, and whether it is calibrated: a grouping that is a
+    function by its name."""
+    shown = [repr(score)]
+    for name, value in options.items():
+        shown.append(f"{name}={getattr(value, '__name__', None) or repr(value)}")
+    learned = predictor.thresholds
+    groups = "" if learned is None else f"{len(learned)} group{'s' if len(learned) != 1 else ''}"
+    state = "not calibrated" if learned is None else f"calibrated: {groups}"
+    return f"{type(predictor).__name__}({', '.join(shown)}; {state})"
 
 
 def _of_groups(

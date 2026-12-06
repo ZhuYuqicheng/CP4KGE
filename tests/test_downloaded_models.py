@@ -1,4 +1,4 @@
-"""The models of the download scripts that are downloaded: each one, loaded and scored by
+"""The downloadable models that are downloaded: each one, loaded and scored by
 cp4kge, gives the filtered validation MRR that its checkpoint recorded when LibKGE trained
 it; a model of an uncertain knowledge graph gives the errors of its paper.
 Models that are not downloaded are skipped; those of the large benchmarks run on a GPU
@@ -8,9 +8,9 @@ import pytest
 import torch
 
 import cp4kge
-from cp4kge.models import _read, data_folder
+from cp4kge.hub import MODELS, data_folder
+from cp4kge.models import _read
 from cp4kge.scorers import SCORERS
-from download_models import MODELS
 
 SMALL = ("nations", "umls", "kinship")
 SCORED = [name for name, model in MODELS.items() if model.model in SCORERS]
@@ -19,7 +19,7 @@ SCORED = [name for name, model in MODELS.items() if model.model in SCORERS]
 def file_of(name: str):
     file = data_folder() / "models" / f"{name}.pt"
     if not file.is_file():
-        pytest.skip(f"not downloaded: python scripts/download_models.py {name}")
+        pytest.skip(f"not downloaded: cp4kge download {name}")
     return file
 
 

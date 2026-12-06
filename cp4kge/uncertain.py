@@ -33,7 +33,7 @@ class UncertainModel:
     `file` is a checkpoint of the kind UKGE or BEUrRE, in the format of LibKGE.
     `dataset_folder` is the folder with train.txt, valid.txt and test.txt of its dataset,
     whose lines hold a triple and its confidence: by default `datasets/<name of the
-    dataset>` next to the folder of the file, which is where the download scripts store
+    dataset>` next to the folder of the file, which is where `cp4kge download` stores
     it. The model computes on `device`.
 
     `name` is the name of the model; `kind` its kind, "ukge" or "beurre"; `output` how a
@@ -51,10 +51,30 @@ class UncertainModel:
         *,
         dataset_folder: str | os.PathLike | None = None,
         device: torch.device | str = "cpu",
-        _checkpoint: dict | None = None,  # that of the file, if `load` has read it
     ):
         file = Path(file).absolute()  # not resolved: a link stays where it is
-        checkpoint = _read(file) if _checkpoint is None else _checkpoint
+        self._init(file, _read(file), dataset_folder, device)
+
+    @classmethod
+    def _of(
+        cls,
+        file: Path,
+        checkpoint: dict,
+        dataset_folder: str | os.PathLike | None,
+        device: torch.device | str,
+    ) -> UncertainModel:
+        """The model of a file whose checkpoint is already read, as `load` has read it."""
+        model = cls.__new__(cls)
+        model._init(file.absolute(), checkpoint, dataset_folder, device)
+        return model
+
+    def _init(
+        self,
+        file: Path,
+        checkpoint: dict,
+        dataset_folder: str | os.PathLike | None,
+        device: torch.device | str,
+    ) -> None:
         options = checkpoint["config"].options
         kind = options["model"]
         if kind not in CONFIDENCE_KINDS:

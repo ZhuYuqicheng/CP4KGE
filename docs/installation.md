@@ -19,24 +19,40 @@ device that you name in `cp4kge.load`, the CPU by default:
 
 ## Install
 
-CP4KGE is not on PyPI yet. Install it from a clone of the repository, which also holds
-the scripts that download datasets and models. With `-e`, CP4KGE finds the downloads in
-`data/` of the clone:
-
 ```bash
-git clone https://github.com/ZhuYuqicheng/CP4KGE.git
-cd CP4KGE
-pip install -e .
+pip install cp4kge
 ```
 
 This installs PyTorch if it is missing. To use a GPU, install the PyTorch build for your
 hardware first, as its [installation page](https://pytorch.org/get-started/locally/)
 describes.
 
-## Check the installation
+It also installs the command `cp4kge`, which downloads datasets and trained models (see
+[](guide/datasets-and-models.md)):
 
 ```bash
-pip install pytest
+cp4kge download nations-complex-seed1
+```
+
+PyTorch may print `Failed to initialize NumPy` when it is imported without NumPy. CP4KGE
+does not use NumPy, and the warning is harmless; `pip install numpy` silences it.
+
+## Install from a clone
+
+To change CP4KGE, or to run its tests, install it from a clone of the repository:
+
+```bash
+git clone https://github.com/ZhuYuqicheng/CP4KGE.git
+cd CP4KGE
+pip install -e . --group dev
+```
+
+`--group dev` installs pytest, ruff and mypy; it needs pip 25.1 or newer. From a clone,
+downloads are stored in `data/` of the clone.
+
+## Run the tests
+
+```bash
 pytest
 ```
 
@@ -47,18 +63,18 @@ Tests of downloaded models, and of the examples of the pages that load one, are 
 until the models are downloaded. The small ones are enough for all of them on a CPU:
 
 ```bash
-python scripts/download_models.py --dataset nations umls kinship
+cp4kge download --dataset nations umls kinship
 ```
 
 The models of the large benchmarks are checked on a GPU only.
 
 ## Build this documentation
 
-The pages are Markdown files in `docs/`. To build the site, install Sphinx with the theme
-and the Markdown parser, and run it:
+The pages are Markdown files in `docs/` of the repository. To build the site from a
+clone, install Sphinx with the theme and the Markdown parser, and run it:
 
 ```bash
-pip install "sphinx>=9" furo "myst-parser>=5"
+pip install --group docs
 sphinx-build -W docs docs/_build/html
 ```
 

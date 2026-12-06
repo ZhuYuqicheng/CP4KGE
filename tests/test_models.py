@@ -437,12 +437,14 @@ def test_where_models_are_found(tmp_path, monkeypatch):
         assert torch.equal(model.logits("test", known=[]), by_folder.logits("test", known=[]))
     assert (by_folder.name, by_folder.dataset, by_dataset.name) == (name, "toy", "copy")
 
-    with pytest.raises(FileNotFoundError, match=r"no model wnrr-complex in .*download_models.py"):
+    with pytest.raises(
+        FileNotFoundError, match=r"no model wnrr-complex in .*cp4kge download wnrr-complex"
+    ):
         cp4kge.load("wnrr-complex")
     with pytest.raises(FileNotFoundError, match="no checkpoint file"):
         cp4kge.load(tmp_path / "nothing.pt")
-    # a file that is not where the download scripts put it needs the folder of its dataset
-    with pytest.raises(FileNotFoundError, match=r"no file .*train.txt.*download_datasets.py toy"):
+    # a file that is not where downloads are stored needs the folder of its dataset
+    with pytest.raises(FileNotFoundError, match=r"no file .*train.txt.*cp4kge download toy"):
         cp4kge.load(elsewhere)
     assert cp4kge.Model(file).name == name  # the class itself takes a file
 
@@ -451,12 +453,6 @@ def test_where_models_are_found(tmp_path, monkeypatch):
     link.symlink_to(elsewhere)
     (tmp_path / "linked" / "datasets").symlink_to(tmp_path / "home" / "datasets")
     assert cp4kge.load("link", data=tmp_path / "linked").name == "link"
-
-    # installed without the repository: nothing says where the downloads are
-    monkeypatch.delenv("CP4KGE_HOME")
-    monkeypatch.setattr("cp4kge.models.ROOT", tmp_path)
-    with pytest.raises(FileNotFoundError, match=r"not installed from a clone.*CP4KGE_HOME"):
-        cp4kge.load(name)
 
 
 def test_what_is_refused(tmp_path):

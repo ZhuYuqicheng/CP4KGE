@@ -1,6 +1,6 @@
 [project]
 name = "cp4kge"
-version = "0.2.0"
+dynamic = ["version"]  # that of cp4kge/__init__.py
 description = "Conformal prediction for knowledge graph embeddings."
 readme = "README.md"
 license = "MIT"
@@ -8,9 +8,35 @@ license-files = ["LICENSE"]
 authors = [{ name = "Yuqicheng Zhu" }]
 requires-python = ">=3.10"
 dependencies = ["torch>=2.0"]
+keywords = [
+    "knowledge graph embedding",
+    "conformal prediction",
+    "uncertainty quantification",
+    "link prediction",
+    "uncertain knowledge graph",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
+]
+
+[project.scripts]
+cp4kge = "cp4kge.cli:main"  # lists and downloads datasets and models
 
 [project.urls]
 Repository = "https://github.com/ZhuYuqicheng/CP4KGE"
+Documentation = "https://github.com/ZhuYuqicheng/CP4KGE/tree/main/docs"
+Issues = "https://github.com/ZhuYuqicheng/CP4KGE/issues"
+Changelog = "https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CHANGELOG.md"
+Models = "https://huggingface.co/Yuqicheng/CP4KGE-models"
 
 [dependency-groups]
 dev = ["pytest", "ruff", "mypy"]
@@ -20,12 +46,28 @@ docs = ["sphinx>=9", "furo", "myst-parser>=5"]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+path = "cp4kge/__init__.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["cp4kge"]
 
+[tool.hatch.build.targets.sdist]  # the package with its tests and documentation, no more
+include = [
+    "/cp4kge",
+    "/tests",
+    "/docs",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/CITATION.cff",
+    "/CONTRIBUTING.md",
+    "/LICENSE",
+]
+exclude = ["/docs/_build"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "scripts"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
@@ -35,10 +77,10 @@ extend-exclude = ["old"]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["cp4kge", "conftest", "_fetch", "download_datasets", "download_models"]
+known-first-party = ["cp4kge", "conftest"]
 
 [tool.ruff.lint.per-file-ignores]
-"scripts/*" = ["E501"]  # the tables of files and their checksums
+"cp4kge/hub.py" = ["E501"]  # the tables of files and their checksums
 
 [tool.mypy]
 files = ["cp4kge"]

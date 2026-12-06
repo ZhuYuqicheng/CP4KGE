@@ -10,7 +10,7 @@ Download a model with its dataset (see [](datasets-and-models.md)), and load it 
 name:
 
 ```bash
-python scripts/download_models.py nations-complex-seed1
+cp4kge download nations-complex-seed1
 ```
 
 ```python
@@ -30,9 +30,9 @@ complex nations True
 
 To compute on a GPU, name the device: `cp4kge.load("wnrr-complex", device="cuda")`.
 
-A model is looked for in the folder of the download scripts: `data/` of the repository
-that you installed CP4KGE from, or the folder that the environment variable `CP4KGE_HOME`
-names. To use another folder, pass it as `data`. You can also pass the path of a
+A model is looked for in the folder of the downloads: the folder that the environment
+variable `CP4KGE_HOME` names, or the default folder (see [](datasets-and-models.md)). To
+use another folder, pass it as `data`. You can also pass the path of a
 checkpoint file, and the folder of its dataset as `dataset_folder`:
 
 ```{code-block} python
@@ -65,7 +65,7 @@ CP4KGE reads and scores it with PyTorch alone: LibKGE does not need to be instal
 | RotatE | `rotate` | 4 |
 | ConvE | `conve` | 4 |
 
-These are the 69 link prediction models of the download scripts. Each one gives the
+These are the 69 downloadable link prediction models. Each one gives the
 validation MRR that its checkpoint recorded when it was trained, to five digits: the
 logits are those of LibKGE.
 

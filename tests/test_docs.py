@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from cp4kge.models import data_folder
+from cp4kge.hub import data_folder
 
 DOCS = Path(__file__).parent.parent / "docs"
 PAGES = [*sorted(DOCS.rglob("*.md")), DOCS.parent / "README.md"]
@@ -48,7 +48,7 @@ def test_examples_print_what_the_page_shows(page):
     code = "".join(body for kind, body in blocks(page) if kind == "python")
     for model in LOADED.findall(code):
         if not (data_folder() / "models" / f"{model}.pt").is_file():
-            pytest.skip(f"needs the model {model}: python scripts/download_models.py {model}")
+            pytest.skip(f"needs the model {model}: cp4kge download {model}")
     for printed, shown in run(page):
         if shown is not None:
             assert printed.strip() == shown.strip()

@@ -19,58 +19,56 @@ and one column per entity. For uncertain knowledge graphs, whose triples have a
 confidence, it loads 60 models (UKGE, PASSLEAF, BEUrRE) and gives prediction intervals for
 the confidence of a triple.
 
-**This branch rebuilds the library from scratch, one step at a time.** The previous
-version (library, tests, experiments, docs, results, training code) is in [old/](old/),
-for reference.
-
 ## Install
 
 CP4KGE needs Python 3.10 or newer and PyTorch 2.0 or newer.
 
 ```bash
-git clone https://github.com/ZhuYuqicheng/CP4KGE.git
-cd CP4KGE
-pip install -e .
+pip install cp4kge
 ```
+
+## Get a model
+
+The command `cp4kge` downloads datasets and trained models, ten datasets and 129 models
+in all, and checks every file against its checksum:
+
+```bash
+cp4kge list                             # what there is, and which are downloaded
+cp4kge download nations-complex-seed1   # a model, with its dataset
+```
+
+See [datasets and models](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/datasets-and-models.md).
 
 ## Documentation
 
-The documentation is in [docs/](docs/), as Markdown pages:
+- [Installation](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/installation.md) and [Quickstart](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/quickstart.md)
+- User guide: [datasets and models](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/datasets-and-models.md),
+  [trained models](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/models.md),
+  [nonconformity scores](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/scores.md),
+  [prediction sets](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/prediction-sets.md),
+  [groups](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/groups.md),
+  [evaluation](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/evaluation.md),
+  [large knowledge graphs](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/large-graphs.md),
+  [random splits](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/random-splits.md),
+  [prediction intervals](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/intervals.md)
+- [API reference](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/api.md), [papers](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/papers.md) and
+  [changes](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CHANGELOG.md)
 
-- [Installation](docs/installation.md) and [Quickstart](docs/quickstart.md)
-- User guide: [datasets and models](docs/guide/datasets-and-models.md),
-  [trained models](docs/guide/models.md),
-  [nonconformity scores](docs/guide/scores.md),
-  [prediction sets](docs/guide/prediction-sets.md), [groups](docs/guide/groups.md),
-  [evaluation](docs/guide/evaluation.md),
-  [large knowledge graphs](docs/guide/large-graphs.md),
-  [random splits](docs/guide/random-splits.md),
-  [prediction intervals](docs/guide/intervals.md)
-- [API reference](docs/api.md) and [papers](docs/papers.md)
+The pages are the Markdown files of `docs/`; [Installation](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/installation.md) says
+how to build the site.
 
-To build the site, see [Installation](docs/installation.md).
+## Citing
 
-## Datasets and models
-
-Two scripts download ten datasets and 129 trained models into `data/`:
-
-```bash
-python scripts/download_datasets.py wnrr
-python scripts/download_models.py wnrr-complex  # with its dataset
-```
-
-See [datasets and models](docs/guide/datasets-and-models.md).
+If you use CP4KGE, cite the paper of the method you use: see
+[papers](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/papers.md), which has the BibTeX entries, or
+[CITATION.cff](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CITATION.cff).
 
 ## Development
 
-```bash
-pip install pytest ruff mypy
-pytest        # the tests, and the examples of the documentation
-ruff check    # style
-mypy          # types
-```
+See [CONTRIBUTING.md](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CONTRIBUTING.md).
 
 ## License
 
-MIT ([LICENSE](LICENSE)). Datasets and downloaded models are not covered by it: they come
-from their sources, under their terms.
+MIT ([LICENSE](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/LICENSE)). Datasets and downloaded models are not covered
+by it: they come from their sources, under their terms, which
+[datasets and models](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/datasets-and-models.md) lists.

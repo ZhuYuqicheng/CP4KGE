@@ -109,7 +109,7 @@ class Rank:
         return torch.empty_like(logits).scatter_(1, order, ranks.expand_as(logits))
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Scores:
     """The nonconformity scores of a set of queries, and what is known of the queries.
 

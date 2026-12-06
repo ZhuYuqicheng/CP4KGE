@@ -8,7 +8,7 @@ Download a small model: ComplEx trained on Nations, a knowledge graph of 14 coun
 55 relations between them. The model and its dataset take 0.3 MB.
 
 ```bash
-python scripts/download_models.py nations-complex-seed1
+cp4kge download nations-complex-seed1
 ```
 
 {py:func}`cp4kge.load` reads the model and the triples of its dataset:

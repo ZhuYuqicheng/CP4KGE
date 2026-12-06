@@ -8,15 +8,15 @@ Build the site with (-W: a warning, such as a broken link, fails the build):
 import sys
 from pathlib import Path
 
-import tomllib
-
 root = Path(__file__).parent.parent
 sys.path.insert(0, str(root))  # the API reference reads the docstrings of cp4kge
+
+import cp4kge  # noqa: E402
 
 project = "CP4KGE"
 author = "Yuqicheng Zhu"
 copyright = "Yuqicheng Zhu"
-release = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
+release = cp4kge.__version__
 
 extensions = ["myst_parser", "sphinx.ext.autodoc"]
 exclude_patterns = ["_build"]
@@ -35,7 +35,7 @@ autodoc_type_aliases = {"Grouping": "cp4kge.Grouping"}
 # a link to something that does not exist is a warning; PyTorch and the standard library
 # are not linked
 nitpicky = True
-nitpick_ignore_regex = [("py:class", r"(torch|collections\.abc|os)\..*|Tensor")]
+nitpick_ignore_regex = [("py:class", r"(torch|collections\.abc|os|pathlib)\..*|Tensor")]
 
 html_theme = "furo"
 html_title = "CP4KGE"

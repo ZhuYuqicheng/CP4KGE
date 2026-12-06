@@ -23,7 +23,7 @@ from typing import Protocol
 import torch
 from torch import Tensor
 
-from cp4kge.conformal import _group_quantiles, _of_groups
+from cp4kge.conformal import _group_quantiles, _of_groups, _repr
 from cp4kge.evaluation import interval_metrics
 from cp4kge.groups import LearnedGrouping, fitted, marginal
 from cp4kge.scores import random_part
@@ -37,6 +37,7 @@ class ResidualScore(Protocol):
         ...
 
 
+@dataclass(frozen=True)
 class AbsoluteResidual:
     """The absolute residual `|c - M|`: all intervals have the same width, M ± t. The
     usual conformal prediction for regression."""
@@ -46,6 +47,7 @@ class AbsoluteResidual:
         return torch.ones_like(predicted)
 
 
+@dataclass(frozen=True)
 class EntropyResidual:
     """The residual over the entropy, `|c - M| / H(M)`, with H the binary entropy of the
     predicted confidence: the intervals M ± t H(M) are wider where the model is less
@@ -55,10 +57,11 @@ class EntropyResidual:
     logarithm does not matter: the threshold scales inversely.
     """
 
-    def __init__(self, eps: float = 1e-6):
-        if not 0 < eps < 0.5:
-            raise ValueError(f"eps is {eps}, not in (0, 0.5)")
-        self.eps = eps
+    eps: float = 1e-6
+
+    def __post_init__(self) -> None:
+        if not 0 < self.eps < 0.5:
+            raise ValueError(f"eps is {self.eps}, not in (0, 0.5)")
 
     def scale(self, predicted: Tensor) -> Tensor:
         """[n] the binary entropy of the predicted confidences."""
@@ -156,6 +159,9 @@ class UnKGCP:
         self.groups = groups
         self.grouping: Callable[[Residuals], Tensor] | None = None  # fitted if learned
         self.thresholds: dict[int, float] | None = None  # group -> threshold, once calibrated
+
+    def __repr__(self) -> str:
+        return _repr(self, self.residual, alpha=self.alpha, groups=self.groups)
 
     def score(
         self, predicted: Tensor, relations: Tensor, confidences: Tensor | None = None

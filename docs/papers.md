@@ -31,6 +31,61 @@ The downloadable datasets and models are the work of others; see
 
 ## Citing CP4KGE
 
-If you use CP4KGE, cite the paper of the method you use from the table above. For
-conformal prediction sets of KGE models in general, that is the KGCP paper (Zhu et al.,
-[NAACL 2025](https://aclanthology.org/2025.naacl-long.32/)).
+If you use CP4KGE, cite the paper of the method you use.
+
+Prediction sets for link prediction ({py:class}`cp4kge.Conformal`, KGCP):
+
+```bibtex
+@inproceedings{zhu-etal-2025-conformalized,
+    title = "Conformalized Answer Set Prediction for Knowledge Graph Embedding",
+    author = "Zhu, Yuqicheng and Potyka, Nico and Pan, Jiarong and Xiong, Bo and
+      He, Yunjie and Kharlamov, Evgeny and Staab, Steffen",
+    booktitle = "Proceedings of the 2025 Conference of the Nations of the Americas Chapter
+      of the Association for Computational Linguistics: Human Language Technologies
+      (Volume 1: Long Papers)",
+    year = "2025",
+    address = "Albuquerque, New Mexico",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2025.naacl-long.32/",
+    doi = "10.18653/v1/2025.naacl-long.32",
+    pages = "731--750",
+}
+```
+
+Sets per group of merged relations, with rank calibration ({py:class}`cp4kge.CondKGCP`):
+
+```bibtex
+@inproceedings{zhu-etal-2025-predicate,
+    title = "Predicate-Conditional Conformalized Answer Sets for Knowledge Graph Embeddings",
+    author = "Zhu, Yuqicheng and Hern{\'a}ndez, Daniel and He, Yuan and Ding, Zifeng and
+      Xiong, Bo and Kharlamov, Evgeny and Staab, Steffen",
+    booktitle = "Findings of the Association for Computational Linguistics: ACL 2025",
+    year = "2025",
+    address = "Vienna, Austria",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2025.findings-acl.215/",
+    doi = "10.18653/v1/2025.findings-acl.215",
+    pages = "4145--4167",
+}
+```
+
+Prediction intervals for uncertain knowledge graphs ({py:class}`cp4kge.UnKGCP`):
+
+```bibtex
+@inproceedings{zhu-etal-2025-certainty,
+    title = "Certainty in Uncertainty: Reasoning over Uncertain Knowledge Graphs with
+      Statistical Guarantees",
+    author = "Zhu, Yuqicheng and Wu, Jingcheng and Wang, Yizhen and Zhou, Hongkuan and
+      Chen, Jiaoyan and Kharlamov, Evgeny and Staab, Steffen",
+    booktitle = "Proceedings of the 2025 Conference on Empirical Methods in Natural
+      Language Processing",
+    year = "2025",
+    address = "Suzhou, China",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2025.emnlp-main.441/",
+    doi = "10.18653/v1/2025.emnlp-main.441",
+    pages = "8730--8752",
+}
+```
+
+The entries are those of the ACL Anthology.

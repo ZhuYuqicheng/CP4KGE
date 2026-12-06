@@ -1,14 +1,14 @@
-"""Download trained KGE models.
+"""The datasets and the trained models that CP4KGE downloads: their catalogs, and checked
+downloads.
 
-    python scripts/download_models.py                                 # the models, and which are downloaded
-    python scripts/download_models.py wnrr-complex                    # one model
-    python scripts/download_models.py wnrr-complex cn15k-beurre-seed0 # several
-    python scripts/download_models.py --dataset wnrr                  # every model of a dataset
-    python scripts/download_models.py --model complex rotate          # these models on every dataset
-    python scripts/download_models.py --dataset wnrr fb15k --model complex
-    python scripts/download_models.py --dataset ppi5k --seed 0        # one seed of each model of PPI5k
-    python scripts/download_models.py --dataset nations --seed 1 2    # two seeds of each model of Nations
-    python scripts/download_models.py --all
+Two families of datasets, as they were published:
+
+- FB15k-237, WN18RR, FB15k and WN18, and the small benchmarks Nations, UMLS and Kinship,
+  from the dataset server of LibKGE (https://github.com/uma-pi1/kge).
+- The uncertain knowledge graphs CN15k, NL27k and PPI5k, whose triples have a confidence in
+  [0, 1], from the repository of UKGE (https://github.com/stasl0217/UKGE); and the names
+  of the entities and relations of CN15k and NL27k from the repository of BEUrRE
+  (https://github.com/stasl0217/beurre).
 
 Three families of models:
 
@@ -25,26 +25,39 @@ Three families of models:
   CN15k, NL27k and PPI5k, seeds 0 to 4 each, as LibKGE checkpoints, from the same
   repository. Named <dataset>-<model>-seed<N>.
 
-A model is stored as data/models/<name>.pt (or under --dir, or $CP4KGE_HOME).
+In the folder of the downloads (`data_folder`), a dataset is the folder
+datasets/<dataset>/, and a model the file models/<name>.pt:
 
-Names, --dataset, --model and --seed add up: the options together select the models of
-these datasets, kinds and seeds (--seed alone: these seeds of every model that has seeds),
-and named models are downloaded as well. The dataset of a model is downloaded with it
-(see download_datasets.py).
+    train.txt, valid.txt, test.txt   a triple per line, separated by tabs: head, relation,
+                                     tail; and its confidence, in an uncertain graph
+    and the other files of the source of a dataset (names of the entities, readme, ...)
 
-A file is checked against its SHA-256. A model that is there is complete, and is skipped.
-Needs only Python.
+Every download is checked against its SHA-256, and gets its name once it is complete: a
+dataset or a model that is there is complete, and is not downloaded again. This module
+needs only Python: `cp4kge download` (see `cp4kge.cli`) is its command line.
 """
 
 from __future__ import annotations
 
-import argparse
+import hashlib
+import os
+import shutil
+import sys
+import tarfile
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING, ClassVar
 
-from _fetch import SERVER, data_dir, download, fetch, megabytes
-from download_datasets import DATASETS
-
+ROOT = Path(__file__).resolve().parents[1]
+SPLITS = ("train", "valid", "test")
+SERVER = "https://web.informatik.uni-mannheim.de/pi1"  # of LibKGE's authors
+# the repositories of UKGE and BEUrRE, at the commits whose files the checksums below are of
+UKGE = (
+    "https://raw.githubusercontent.com/stasl0217/UKGE/5049b84501657abc44c36dd7d2db5f8519e5ee8f/data"
+)
+BEURRE = "https://raw.githubusercontent.com/stasl0217/beurre/374b724008d1a215a0c07006528697bc7f6dcad4/data"
 # the models on Hugging Face, at the commit whose files the checksums below are of
 HUGGING_FACE = (
     "https://huggingface.co/Yuqicheng/CP4KGE-models/resolve/"
@@ -52,8 +65,216 @@ HUGGING_FACE = (
 )
 
 
+def data_folder(data: str | os.PathLike | None = None) -> Path:
+    """The folder of the downloads, with the datasets in `datasets/` and the models in
+    `models/`: `data` if it is given; else the folder that the environment variable
+    CP4KGE_HOME names; else `data/` of the repository, if cp4kge runs from a clone of it
+    (`pip install -e .`); else `~/.cache/cp4kge` (under XDG_CACHE_HOME, if that is
+    set)."""
+    home = data or os.environ.get("CP4KGE_HOME")
+    if home:
+        return Path(home)
+    if (ROOT / "pyproject.toml").is_file():  # the source folder, not an installed copy
+        return ROOT / "data"
+    cache = os.environ.get("XDG_CACHE_HOME")
+    return (Path(cache) if cache else Path.home() / ".cache") / "cp4kge"
+
+
+def megabytes(size: int) -> str:
+    digits = 2 if size < 1e6 else 1 if size < 1e7 else 0
+    return f"{size / 1e6:.{digits}f} MB"
+
+
+def fetch(url: str, target: Path, sha256: str, size: int) -> None:
+    """Downloads `url` to `target`, which gets its name once its SHA-256 is checked: a
+    file that is there is complete. What a download that fails leaves is removed."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name(f"{target.name}.part")
+    digest, done = hashlib.sha256(), 0
+    progress = sys.stderr.isatty()  # a line that is rewritten: not in the log of a batch job
+    try:
+        with urllib.request.urlopen(url) as response, open(part, "wb") as file:
+            while chunk := response.read(1 << 20):
+                file.write(chunk)
+                digest.update(chunk)
+                done += len(chunk)
+                if progress:
+                    print(f"\r  {done / size:4.0%} of {megabytes(size)}", end="", file=sys.stderr)
+    except OSError as error:  # no network, a server that does not answer, a full disk
+        part.unlink(missing_ok=True)
+        reason = getattr(error, "reason", None) or error
+        raise ConnectionError(
+            f"could not download {url}: {reason}. Downloads need the network; on a machine "
+            "without it, copy the folder of the downloads from one that has it"
+        ) from error
+    except BaseException:  # interrupted
+        part.unlink(missing_ok=True)
+        raise
+    finally:
+        if progress:
+            print("\r" + " " * 30 + "\r", end="", file=sys.stderr)
+    if digest.hexdigest() != sha256:
+        part.unlink()
+        raise OSError(
+            f"{url}: its SHA-256 is {digest.hexdigest()}, not {sha256}: the download was "
+            "damaged, or the file at its source has changed"
+        )
+    part.replace(target)
+
+
 @dataclass(frozen=True)
-class Model:
+class Dataset:
+    """A dataset: a folder with the files of its splits. A subclass fills the folder from
+    its source."""
+
+    name: str
+    kind: ClassVar[str] = "dataset"  # in messages
+
+    if TYPE_CHECKING:  # of every subclass, as a field or as a property
+
+        @property
+        def size(self) -> int: ...  # the bytes that are downloaded
+
+        @property
+        def url(self) -> str: ...  # where the dataset comes from
+
+    def path(self, home: Path) -> Path:
+        return home / "datasets" / self.name
+
+    def fill(self, folder: Path) -> None:
+        """Downloads the files of the dataset into the folder."""
+        raise NotImplementedError
+
+    def download(self, home: Path) -> None:
+        """Downloads the dataset into a folder that gets its name once it is complete."""
+        folder = self.path(home)
+        incomplete = folder.with_name(f"{self.name}.part")
+        shutil.rmtree(incomplete, ignore_errors=True)
+        incomplete.mkdir(parents=True)
+        try:
+            self.fill(incomplete)
+            missing = [split for split in SPLITS if not (incomplete / f"{split}.txt").is_file()]
+            if missing:
+                raise OSError(f"dataset {self.name}: no file of the split(s) {', '.join(missing)}")
+        except BaseException:
+            shutil.rmtree(incomplete, ignore_errors=True)
+            raise
+        incomplete.rename(folder)
+
+
+@dataclass(frozen=True)
+class Archive(Dataset):
+    """A dataset of LibKGE's server: an archive of its files."""
+
+    size: int  # bytes of the archive
+    sha256: str  # of the archive
+    split_file: str = "{split}.txt"  # the name of a split's file in the archive
+
+    @property
+    def url(self) -> str:
+        return f"{SERVER}/kge-datasets/{self.name}.tar.gz"
+
+    def fill(self, folder: Path) -> None:
+        archive = folder / f"{self.name}.tar.gz"
+        fetch(self.url, archive, self.sha256, self.size)
+        split_names = {self.split_file.format(split=split): f"{split}.txt" for split in SPLITS}
+        with tarfile.open(archive) as tar:
+            for member in tar:
+                if member.isfile():  # by its base name: nothing is written outside the folder
+                    name = Path(member.name).name
+                    target = folder / split_names.get(name, name)
+                    source = tar.extractfile(member)
+                    assert source is not None  # a file has contents
+                    with source, open(target, "wb") as file:
+                        shutil.copyfileobj(source, file)
+        archive.unlink()
+
+
+@dataclass(frozen=True)
+class File:
+    """A file of a dataset at its source, and its name in the dataset's folder."""
+
+    url: str
+    size: int  # bytes
+    sha256: str
+    name: str
+
+
+@dataclass(frozen=True)
+class Files(Dataset):
+    """A dataset that is published as single files."""
+
+    url: str  # where its split files are
+    files: tuple[File, ...]
+
+    @property
+    def size(self) -> int:
+        return sum(file.size for file in self.files)
+
+    def fill(self, folder: Path) -> None:
+        for file in self.files:
+            fetch(file.url, folder / file.name, file.sha256, file.size)
+
+
+def uncertain(name: str, *files: tuple[str, str, int, str]) -> Files:
+    """An uncertain knowledge graph, from its files (repository, name, bytes, SHA-256) in
+    the repositories of UKGE and BEUrRE."""
+    split_names = {"train.tsv": "train.txt", "val.tsv": "valid.txt", "test.tsv": "test.txt"}
+    return Files(
+        name,
+        f"{UKGE}/{name}",
+        tuple(
+            File(f"{repository}/{name}/{source}", size, sha256, split_names.get(source, source))
+            for repository, source, size, sha256 in files
+        ),
+    )
+
+
+# fmt: off
+DATASETS: dict[str, Dataset] = {dataset.name: dataset for dataset in [
+    Archive("fb15k-237", 3899580, "eb851e61cac226db18ab251f0e52df43dfa8701c1d5f16eb34fb28de968e474c"),
+    Archive("wnrr", 1297906, "db1f5ce41e3d753c902f52af4e6e75dfe1890eb67ecacec8eea346013c596aa8"),
+    Archive("fb15k", 7865140, "c126562c687fbfbbfb96689a216c820499c05362cbed49ff757ac7a6f8dca583",
+            split_file="freebase_mtr100_mte100-{split}.txt"),
+    Archive("wn18", 1865923, "4902f98f0cc31bd36b75e724592178b18bec207170bdd42684cbd1777267d024",
+            split_file="wordnet-mlj12-{split}.txt"),
+    Archive("nations", 8044, "ea8212191bc1054e4d9eacc2dea61b77f2052f9495a8093d90679c9252f37b20"),
+    Archive("umls", 35710, "906a215d282d2bb3d363b5a381938770a1b9c908021c7356af68cccbe8ac09ad"),
+    Archive("kinship", 42816, "148e727ac2c01bcb08c232fe4271fc82bbc047bb3a531774e30672d9e7f5b81e"),
+    uncertain(
+        "cn15k",
+        (UKGE, "train.tsv", 6222387, "7a25302bb228405cbfccfdc7d2d7d67a4221cd330d15fdaf35e34e52ca235839"),
+        (UKGE, "val.tsv", 512465, "a2852dea79f1c6272bc728cb45ba0166e0454e1f45b51c6cc41a5effb7b81fcd"),
+        (UKGE, "test.tsv", 585058, "a8c5e6e757b442b4f60ffee590a952ec3596c68663280971276ed0098a430aa3"),
+        (UKGE, "test_with_neg.tsv", 733456, "f0e3c1e91b5a3afee9721b78a601f0b58bd1deb2340525d43b713b209637b7ed"),
+        (UKGE, "softlogic.tsv", 210798, "a8d4b72c936afee4a43afbb8f10c46a93b314482811d311128e080040e81a8b6"),
+        (BEURRE, "concept_id.csv", 230743, "a4cfae9cd858283530a24738f825f0f012b257ecf508455d638fed2e4daa477f"),
+        (BEURRE, "relation_id.csv", 542, "dd3a45bb8f3bce506fbc9075bf3af9ec865139078ec410825737987c4ece6da6"),
+    ),
+    uncertain(
+        "nl27k",
+        (UKGE, "train.tsv", 15395722, "9d272dd09f2cbb5bd4246b8ad8cce46e904fee8719ebbac9e2c8cba662a10772"),
+        (UKGE, "val.tsv", 1264203, "82524b5c7eb8db5eebb8320e9d5888bccdd9b3057459a2c731be00837bd0b401"),
+        (UKGE, "test.tsv", 1447979, "7758db4df5df9e474cc4856a5e29333cfa9a3612cc75faf4993c1bfd3a53a330"),
+        (UKGE, "test_with_neg.tsv", 577489, "a1dac48d30eddfa9cbf576f47c7ef3eea6fcc57eccdfd91da48669f2a3bf4fb9"),
+        (UKGE, "softlogic.tsv", 2887254, "6c82113f75fcdda52a2431a8e0bfbabb9e9e966b66c8c5c36fb5f398033e9136"),
+        (BEURRE, "entity_id.csv", 1003485, "02bb4edcfc0d4da95c8436af2e36959e851ae6ce50f65e116da8e71a3d337b74"),
+        (BEURRE, "relation_id.csv", 15103, "583536dd0c7f0569ce099158cdb5739c011d6565d2ce0e919455f3eb61f55b7c"),
+    ),
+    uncertain(
+        "ppi5k",
+        (UKGE, "train.tsv", 4043868, "2f02711d7a2ef900dfb44a256db44946ae568bcfc80112f37d52fdbf8e3e95ae"),
+        (UKGE, "val.tsv", 332880, "44040d00594c019445aec5dc5a13692c376a99dc2f47ab93520a28136aba37ab"),
+        (UKGE, "test.tsv", 380422, "a7928741f82e994a1ff28c2bea4621636780b5310399254a2c64477204e1117a"),
+        (UKGE, "test_with_neg.tsv", 760668, "8d38420a5c7c34f0648e2942f038fc244bcc1a61682243ad2794382cb89e040c"),
+        (UKGE, "softlogic.tsv", 1526026, "8af33eaebfbcf026a1d64fee3ea46f954e866d1f0a895be1b16325c09280f1f5"),
+    ),
+]}
+# fmt: on
+
+
+@dataclass(frozen=True)
+class Checkpoint:
     """A model trained on a dataset: a checkpoint file on a server."""
 
     dataset: str
@@ -62,7 +283,7 @@ class Model:
     size: int  # bytes
     sha256: str
     seed: int | None = None  # of a model that was trained with several seeds
-    kind = "model"  # in messages
+    kind: ClassVar[str] = "model"  # in messages
 
     @property
     def name(self) -> str:
@@ -75,25 +296,25 @@ class Model:
         fetch(self.url, self.path(home), self.sha256, self.size)
 
 
-def libkge(dataset: str, model: str, folder: str, size: int, sha256: str) -> Model:
+def libkge(dataset: str, model: str, folder: str, size: int, sha256: str) -> Checkpoint:
     """A checkpoint that LibKGE's authors published, in a folder of their server."""
-    return Model(dataset, model, f"{SERVER}/{folder}/{dataset}-{model}.pt", size, sha256)
+    return Checkpoint(dataset, model, f"{SERVER}/{folder}/{dataset}-{model}.pt", size, sha256)
 
 
-def tuned(dataset: str, model: str, seed: int, size: int, sha256: str) -> Model:
+def tuned(dataset: str, model: str, seed: int, size: int, sha256: str) -> Checkpoint:
     """A model that was tuned and trained for CP4KGE on a small benchmark, on Hugging Face."""
     url = f"{HUGGING_FACE}/models/{dataset}-{model}/seed{seed}.pt"
-    return Model(dataset, model, url, size, sha256, seed)
+    return Checkpoint(dataset, model, url, size, sha256, seed)
 
 
-def unkgcp(dataset: str, model: str, seed: int, size: int, sha256: str) -> Model:
+def unkgcp(dataset: str, model: str, seed: int, size: int, sha256: str) -> Checkpoint:
     """A model of an uncertain knowledge graph (UnKGCP), on Hugging Face."""
     url = f"{HUGGING_FACE}/models/unkgcp/{dataset}-{model}/seed{seed}.pt"
-    return Model(dataset, model, url, size, sha256, seed)
+    return Checkpoint(dataset, model, url, size, sha256, seed)
 
 
 # fmt: off
-MODELS = {model.name: model for model in [
+MODELS: dict[str, Checkpoint] = {model.name: model for model in [
     libkge("fb15k-237", "rescal", "iclr2020-models", 69521016, "7e59d6e13934e795bf4c7004f721cb617a11a2754e0e7b48c6d827c0bd35319a"),
     libkge("fb15k-237", "transe", "iclr2020-models", 23200095, "d928cec88be0d09f20c11e7b45d072ccd9a5983eb3ae58597f79058d863f8665"),
     libkge("fb15k-237", "distmult", "iclr2020-models", 31325696, "4342e4957944f22702d20094e37eb10d1de650903f49b190c5768a6adc2d0812"),
@@ -235,7 +456,7 @@ def values(field: str) -> list:
 
 def select(
     names: list[str], datasets: list[str], kinds: list[str], seeds: list[int], every: bool
-) -> list[Model]:
+) -> list[Checkpoint]:
     """The named models, and those that the options select together: of these datasets, of
     these kinds, with these seeds (an option that is not given leaves all). In the order
     of the list above."""
@@ -251,46 +472,42 @@ def select(
     return [model for name, model in MODELS.items() if name in selected]
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description=__doc__.split("\n\n")[0], epilog="See the top of this file for examples."
-    )
-    parser.add_argument("models", nargs="*", metavar="MODEL", help="such as wnrr-complex")
-    parser.add_argument(
-        "--dataset", nargs="+", default=[], choices=values("dataset"), help="of these datasets"
-    )
-    parser.add_argument(
-        "--model", nargs="+", default=[], choices=values("model"), help="of these kinds"
-    )
-    parser.add_argument(
-        "--seed",
-        nargs="+",
-        default=[],
-        type=int,
-        choices=sorted(values("seed")),
-        help="with these seeds",
-    )
-    parser.add_argument("--all", action="store_true", help="every model")
-    parser.add_argument("--dir", type=Path, help="where downloads are stored (default: data/)")
-    args = parser.parse_args()
-    home = data_dir(args.dir)
-    unknown = [name for name in args.models if name not in MODELS]
-    if unknown:
-        parser.error(f"no model {', '.join(unknown)}: run without arguments to see the models")
+def download(name: str, *, data: str | os.PathLike | None = None) -> Path:
+    """Downloads a model with its dataset, or a dataset, unless it is there, and returns
+    where it is: the file of the model, or the folder of the dataset.
 
-    selected = select(args.models, args.dataset, args.model, args.seed, args.all)
-    if not selected and not (args.dataset or args.model or args.seed):
-        for model in MODELS.values():  # nothing asked for: show what there is
-            here = "downloaded" if model.path(home).exists() else ""
-            print(f"{model.name:24} {megabytes(model.size):>8}  {here}")
-        print(f"\nstored in {home / 'models'}")
-    elif not selected:
-        parser.error("no model is of these datasets, kinds and seeds")
-    for dataset in dict.fromkeys(model.dataset for model in selected):
-        download(DATASETS[dataset], home)
-    for model in selected:
-        download(model, home)
+    `name` is that of a downloadable model, such as "wnrr-complex", or of a dataset, such
+    as "wnrr": `cp4kge list` on the command line shows them. `data` is the folder of the
+    downloads, by default that of `data_folder`. A line is printed for what is downloaded.
+    For example::
+
+        cp4kge.download("nations-complex-seed1")
+        model = cp4kge.load("nations-complex-seed1")
+
+    On the command line, `cp4kge download nations-complex-seed1` does the same.
+    """
+    home = data_folder(data)
+    if name in MODELS:
+        model = MODELS[name]
+        _download(DATASETS[model.dataset], home)
+        return _download(model, home)
+    if name in DATASETS:
+        return _download(DATASETS[name], home)
+    raise KeyError(
+        f"no model and no dataset {name!r} to download: `cp4kge list` on the command line "
+        "shows what there is"
+    )
 
 
-if __name__ == "__main__":
-    main()
+def _download(entry: Dataset | Checkpoint, home: Path, said: bool = False) -> Path:
+    """Downloads a dataset or a model into `home`, unless it is there; `said`: says so if
+    it is there."""
+    path = entry.path(home)
+    if path.exists():
+        if said:
+            print(f"{entry.kind} {entry.name}: already in {path}")
+        return path
+    print(f"{entry.kind} {entry.name}: downloading {megabytes(entry.size)} from {entry.url}")
+    entry.download(home)
+    print(f"{entry.kind} {entry.name}: in {path}")
+    return path

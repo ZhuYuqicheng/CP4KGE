@@ -1,18 +1,33 @@
 # Datasets and models
 
-Two scripts in the repository download knowledge graph datasets and trained KGE models.
-They need only Python, and they check every file against its SHA-256 checksum.
+CP4KGE downloads knowledge graph datasets and trained KGE models: ten datasets and 129
+models. The command `cp4kge`, which is installed with the package, lists and downloads
+them, and checks every file against its SHA-256 checksum.
+
+```bash
+cp4kge list                        # the models and datasets, and which are downloaded
+cp4kge download wnrr-complex       # a model, with its dataset
+cp4kge download wnrr               # a dataset alone
+```
+
+`python -m cp4kge` is the same command. In Python, {py:func}`cp4kge.download` downloads a
+model or a dataset by its name:
+
+```{code-block} python
+cp4kge.download("wnrr-complex")
+```
 
 To use a downloaded model, load it with {py:func}`cp4kge.load`: see [](models.md).
 
 ## Datasets
 
 ```bash
-python scripts/download_datasets.py                  # the datasets, and which are downloaded
-python scripts/download_datasets.py wnrr             # one dataset
-python scripts/download_datasets.py wnrr cn15k       # several
-python scripts/download_datasets.py --all            # all ten, 53 MB
+cp4kge list datasets               # the datasets, and which are downloaded
+cp4kge download wnrr               # one dataset
+cp4kge download wnrr cn15k         # several
 ```
+
+The ten datasets take 53 MB.
 
 Four datasets are standard link prediction benchmarks, from the dataset server of
 [LibKGE](https://github.com/uma-pi1/kge):
@@ -49,20 +64,20 @@ The numbers are counted in the downloaded files.
 ## Models
 
 ```bash
-python scripts/download_models.py                                 # the models, and which are downloaded
-python scripts/download_models.py wnrr-complex                    # one model
-python scripts/download_models.py wnrr-complex fb15k-237-rotate   # several
-python scripts/download_models.py --dataset wnrr                  # every model of a dataset
-python scripts/download_models.py --model complex rotate          # these models on every dataset
-python scripts/download_models.py --dataset wnrr fb15k --model complex
-python scripts/download_models.py --dataset ppi5k --seed 0        # one seed of each model of PPI5k
-python scripts/download_models.py --dataset nations --seed 1 2    # two seeds of each model of Nations
-python scripts/download_models.py --all                           # all 129, 4.0 GB
+cp4kge list models                                 # the models, and which are downloaded
+cp4kge download wnrr-complex                       # one model
+cp4kge download wnrr-complex fb15k-237-rotate      # several
+cp4kge download --dataset wnrr                     # every model of a dataset
+cp4kge download --model complex rotate             # these models on every dataset
+cp4kge download --dataset wnrr fb15k --model complex
+cp4kge download --dataset ppi5k --seed 0           # one seed of each model of PPI5k
+cp4kge download --dataset nations --seed 1 2       # two seeds of each model of Nations
+cp4kge download --all                              # all 129 models and ten datasets, 4.0 GB
 ```
 
-Model names, `--dataset`, `--model` and `--seed` add up: the options together select the
-models of these datasets, kinds and seeds, and models given by name are downloaded as
-well. The dataset of a model is downloaded with it.
+Names, `--dataset`, `--model` and `--seed` add up: the options together select the models
+of these datasets, kinds and seeds, and what is given by name is downloaded as well. The
+dataset of a model is downloaded with it.
 
 There are three families of models:
 
@@ -93,8 +108,16 @@ uncertain knowledge graphs predict the confidence of a triple, for prediction in
 
 ## Where files go
 
-Downloads are stored in `data/` of the repository. To store them elsewhere, give `--dir`
-to a script, or set the environment variable `CP4KGE_HOME`:
+Downloads are stored in one folder, which {py:func}`cp4kge.data_folder` returns and
+`cp4kge list` prints. It is, in this order:
+
+1. the folder that you name: `--dir` of the command, or `data` of
+   {py:func}`cp4kge.download` and {py:func}`cp4kge.load`;
+2. the folder that the environment variable `CP4KGE_HOME` names;
+3. `data/` of the repository, if CP4KGE runs from a clone of it (`pip install -e .`);
+4. `~/.cache/cp4kge` (under `XDG_CACHE_HOME`, if that is set).
+
+The folder holds the datasets and the models:
 
 ```none
 data/
@@ -109,7 +132,12 @@ data/
 ```
 
 A dataset or a model that is there is complete: a download is checked against its
-checksum before it gets its name. Running a script again skips what is there.
+checksum before it gets its name, and a download that fails leaves nothing behind.
+Downloading again skips what is there.
+
+Downloading needs the network. For a machine without it, such as the compute node of a
+cluster, download on a machine that has it and copy the folder, or point `CP4KGE_HOME` at
+a folder that both machines see.
 
 ## File formats
 

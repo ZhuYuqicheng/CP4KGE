@@ -7,3 +7,5 @@ models/
 data/
 .pytest_cache/
 docs/_build/
+dist/
+build/

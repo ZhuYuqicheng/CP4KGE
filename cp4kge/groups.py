@@ -109,6 +109,9 @@ class MergedRelations:
         embeddings = embeddings.detach().float()
         self._distances = torch.cdist(embeddings, embeddings, p=1)  # [R, R], once per model
 
+    def __repr__(self) -> str:
+        return f"MergedRelations({len(self._distances)} relations, min_size={self.min_size})"
+
     def fit(self, calibration: WithRelations) -> RelationGroups:
         """The groups of relations, from the number of calibration queries of each
         relation."""

@@ -1,0 +1,51 @@
+# Publishes a release on PyPI: builds the package of the tag of a GitHub release, and
+# uploads it.
+#
+# Needs, once: on PyPI, a trusted publisher for this repository, the workflow release.yml
+# and the environment "pypi" (https://docs.pypi.org/trusted-publishers/); no token is
+# stored. The version is that of cp4kge/__init__.py, which the tag must name: v0.2.0.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check --strict dist/*
+      - name: The tag names the version of the package
+        run: |
+          version=$(python -c "import re, pathlib; print(re.search(r'__version__ = \"(.+?)\"', pathlib.Path('cp4kge/__init__.py').read_text()).group(1))")
+          test "v$version" = "${{ github.event.release.tag_name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/cp4kge/
+    permissions:
+      id-token: write  # for PyPI's trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

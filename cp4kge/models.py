@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any, overload
 import torch
 from torch import Tensor
 
+from cp4kge.hub import data_folder
 from cp4kge.scorers import SCORERS
 from cp4kge.scores import HEAD, TAIL
 
@@ -34,10 +35,9 @@ if TYPE_CHECKING:
 SPLITS = ("train", "valid", "test")
 CONFIDENCE_KINDS = ("ukge", "beurre")  # they predict the confidence of a triple: uncertain.py
 CHUNK = 1 << 24  # the logits that are computed at a time, in numbers
-ROOT = Path(__file__).resolve().parents[1]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Queries:
     """Link prediction queries. A tail query (head, relation, ?) asks for the tail of a
     triple, and a head query (?, relation, tail) for its head. Entities and relations are
@@ -110,7 +110,7 @@ class Model:
     `file` is a checkpoint of LibKGE of one of the kinds DistMult, ComplEx, RESCAL,
     TransE, RotatE and ConvE. `dataset_folder` is the folder with train.txt, valid.txt
     and test.txt of its dataset: by default `datasets/<name of the dataset>` next to the
-    folder of the file, which is where the download scripts store it. The model computes
+    folder of the file, which is where `cp4kge download` stores it. The model computes
     on `device`.
 
     `name` is the name of the model; `kind` its kind, such as "complex"; `reciprocal`
@@ -126,10 +126,30 @@ class Model:
         *,
         dataset_folder: str | os.PathLike | None = None,
         device: torch.device | str = "cpu",
-        _checkpoint: dict | None = None,  # that of the file, if `load` has read it
     ):
         file = Path(file).absolute()  # not resolved: a link stays where it is
-        checkpoint = _read(file) if _checkpoint is None else _checkpoint
+        self._init(file, _read(file), dataset_folder, device)
+
+    @classmethod
+    def _of(
+        cls,
+        file: Path,
+        checkpoint: dict,
+        dataset_folder: str | os.PathLike | None,
+        device: torch.device | str,
+    ) -> Model:
+        """The model of a file whose checkpoint is already read, as `load` has read it."""
+        model = cls.__new__(cls)
+        model._init(file.absolute(), checkpoint, dataset_folder, device)
+        return model
+
+    def _init(
+        self,
+        file: Path,
+        checkpoint: dict,
+        dataset_folder: str | os.PathLike | None,
+        device: torch.device | str,
+    ) -> None:
         options = checkpoint["config"].options
         kind, reciprocal, wrapped = options["model"], False, {}
         if kind == "reciprocal_relations_model":
@@ -413,12 +433,11 @@ def load(
 ) -> Model | UncertainModel:
     """A downloaded model, with the triples of its dataset.
 
-    `model` is the name of a model that `scripts/download_models.py` downloaded, such as
-    "wnrr-complex", or the path of a checkpoint file. `data` is the folder of the
-    downloads, in which a name is looked for: by default the environment variable
-    CP4KGE_HOME, else `data/` of the repository that cp4kge is installed from, which is
-    where the download scripts store them. `dataset_folder` is the folder of the dataset
-    of the model, if it is not where the download scripts store it (see `Model`).
+    `model` is the name of a downloaded model (`cp4kge download wnrr-complex` on the
+    command line, or `cp4kge.download`), such as "wnrr-complex", or the path of a
+    checkpoint file. `data` is the folder of the downloads, in which a name is looked for:
+    by default that of `data_folder`. `dataset_folder` is the folder of the dataset of the
+    model, if it is not where the downloads store it (see `Model`).
 
     The models are checkpoints of LibKGE. Those of link prediction, of the kinds DistMult,
     ComplEx, RESCAL, TransE, RotatE and ConvE, load as a `Model`; those of uncertain
@@ -444,30 +463,15 @@ def load(
         file = folder / f"{model}.pt"
         if not file.is_file():
             raise FileNotFoundError(
-                f"no model {model} in {folder}: download it with "
-                f"`python scripts/download_models.py {model}`, or name the folder of your "
+                f"no model {model} in {folder}: download it with `cp4kge download {model}` "
+                f"(in Python, cp4kge.download({str(model)!r})), or name the folder of your "
                 "downloads with `data` or the environment variable CP4KGE_HOME"
             )
     checkpoint = _read(file)
     uncertain = checkpoint["config"].options["model"] in CONFIDENCE_KINDS
     # a model of the other class than `kind`: its class says so
     made: type[Model] | type[UncertainModel] = kind or (UncertainModel if uncertain else Model)
-    return made(file, dataset_folder=dataset_folder, device=device, _checkpoint=checkpoint)
-
-
-def data_folder(data: str | os.PathLike | None = None) -> Path:
-    """The folder of the downloads: `data`, else the environment variable CP4KGE_HOME,
-    else `data/` of the repository, as in the download scripts."""
-    home = data or os.environ.get("CP4KGE_HOME")
-    if home:
-        return Path(home)
-    if not (ROOT / "scripts").is_dir():  # not installed from a clone, as `pip install -e .`
-        raise FileNotFoundError(
-            "cp4kge is not installed from a clone of its repository, so it does not know "
-            "where your downloads are: name their folder with `data` or with the "
-            "environment variable CP4KGE_HOME"
-        )
-    return ROOT / "data"
+    return made._of(file, checkpoint, dataset_folder, device)
 
 
 def _embeddings(weights: Mapping[str, Tensor], embedder: str) -> Tensor:
@@ -500,9 +504,8 @@ def _dataset(
         file = folder / f"{split}.txt"
         if not file.is_file():
             raise FileNotFoundError(
-                f"no file {file}: download the dataset with "
-                f"`python scripts/download_datasets.py {folder.name}`, or name its folder "
-                "with `dataset_folder`"
+                f"no file {file}: download the dataset with `cp4kge download {folder.name}`, "
+                "or name its folder with `dataset_folder`"
             )
         rows, fourth = [], []
         with open(file, encoding="utf-8") as lines:  # text mode: \r\n is read as \n

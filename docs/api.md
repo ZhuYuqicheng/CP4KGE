@@ -5,6 +5,19 @@ Everything below is imported from `cp4kge`.
 Tensors are described by their shape: `[n]` is one value per query, and `[n, E]` one
 value per query and entity.
 
+## Downloads
+
+See [](guide/datasets-and-models.md). On the command line, `cp4kge list` and
+`cp4kge download` do the same.
+
+```{eval-rst}
+.. currentmodule:: cp4kge
+
+.. autofunction:: download
+
+.. autofunction:: data_folder
+```
+
 ## Models
 
 See [](guide/models.md).
