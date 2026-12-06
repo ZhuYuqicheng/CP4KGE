@@ -35,7 +35,7 @@ cp4kge = "cp4kge.cli:main"  # lists and downloads datasets and models
 
 [project.urls]
 Repository = "https://github.com/ZhuYuqicheng/CP4KGE"
-Documentation = "https://github.com/ZhuYuqicheng/CP4KGE/tree/main/docs"
+Documentation = "https://cp4kge.readthedocs.io"
 Issues = "https://github.com/ZhuYuqicheng/CP4KGE/issues"
 Changelog = "https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CHANGELOG.md"
 Models = "https://huggingface.co/Yuqicheng/CP4KGE-models"

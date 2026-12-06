@@ -39,30 +39,33 @@ cp4kge list                             # what there is, and which are downloade
 cp4kge download nations-complex-seed1   # a model, with its dataset
 ```
 
-See [datasets and models](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/datasets-and-models.md).
+See [datasets and models](https://cp4kge.readthedocs.io/en/latest/guide/datasets-and-models.html).
 
 ## Documentation
 
-- [Installation](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/installation.md) and [Quickstart](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/quickstart.md)
-- User guide: [datasets and models](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/datasets-and-models.md),
-  [trained models](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/models.md),
-  [nonconformity scores](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/scores.md),
-  [prediction sets](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/prediction-sets.md),
-  [groups](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/groups.md),
-  [evaluation](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/evaluation.md),
-  [large knowledge graphs](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/large-graphs.md),
-  [random splits](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/random-splits.md),
-  [prediction intervals](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/intervals.md)
-- [API reference](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/api.md), [papers](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/papers.md) and
-  [changes](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CHANGELOG.md)
+The documentation is at <https://cp4kge.readthedocs.io>:
 
-The pages are the Markdown files of `docs/`; [Installation](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/installation.md) says
-how to build the site.
+- [Installation](https://cp4kge.readthedocs.io/en/latest/installation.html) and [Quickstart](https://cp4kge.readthedocs.io/en/latest/quickstart.html)
+- User guide: [datasets and models](https://cp4kge.readthedocs.io/en/latest/guide/datasets-and-models.html),
+  [trained models](https://cp4kge.readthedocs.io/en/latest/guide/models.html),
+  [nonconformity scores](https://cp4kge.readthedocs.io/en/latest/guide/scores.html),
+  [prediction sets](https://cp4kge.readthedocs.io/en/latest/guide/prediction-sets.html),
+  [groups](https://cp4kge.readthedocs.io/en/latest/guide/groups.html),
+  [evaluation](https://cp4kge.readthedocs.io/en/latest/guide/evaluation.html),
+  [large knowledge graphs](https://cp4kge.readthedocs.io/en/latest/guide/large-graphs.html),
+  [random splits](https://cp4kge.readthedocs.io/en/latest/guide/random-splits.html),
+  [prediction intervals](https://cp4kge.readthedocs.io/en/latest/guide/intervals.html)
+- [API reference](https://cp4kge.readthedocs.io/en/latest/api.html), [papers](https://cp4kge.readthedocs.io/en/latest/papers.html) and
+  [changes](https://cp4kge.readthedocs.io/en/latest/changes.html)
+
+The site is built by Read the Docs from the Markdown files of `docs/` at every change of
+`main`; [Installation](https://cp4kge.readthedocs.io/en/latest/installation.html#build-this-documentation)
+says how to build it from a clone.
 
 ## Citing
 
 If you use CP4KGE, cite it together with the paper of the method you use: see
-[papers](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/papers.md), which has the BibTeX entries, or
+[papers](https://cp4kge.readthedocs.io/en/latest/papers.html), which has the BibTeX entries, or
 [CITATION.cff](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CITATION.cff).
 
 ## Development
@@ -73,4 +76,4 @@ See [CONTRIBUTING.md](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CONTRIBUT
 
 MIT ([LICENSE](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/LICENSE)). Datasets and downloaded models are not covered
 by it: they come from their sources, under their terms, which
-[datasets and models](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/guide/datasets-and-models.md) lists.
+[datasets and models](https://cp4kge.readthedocs.io/en/latest/guide/datasets-and-models.html) lists.
