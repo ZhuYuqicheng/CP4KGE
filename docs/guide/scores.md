@@ -143,7 +143,9 @@ another random number.
 `Softmax`, `APS` and `RAPS` are computed and kept in double precision, whatever the
 precision of the logits. Single precision cannot tell $1 - p$ from 1 for a probability
 below $3 \cdot 10^{-8}$, which is common among thousands of candidates: their scores
-would tie. `Neg`, `MinMax` and `Rank` keep the precision of the logits.
+would tie. `Rank` is in single precision, whatever the precision of the logits: it is
+exact up to $2^{24}$ candidates, and half precision holds whole numbers exactly only up to
+256 (bfloat16) or 2,048 (float16). `Neg` and `MinMax` keep the precision of the logits.
 
 ## Your own score
 
