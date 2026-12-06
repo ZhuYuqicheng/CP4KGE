@@ -296,7 +296,7 @@ def test_logits_in_double_precision(toy, name):
     cp = cp4kge.Conformal(SCORES[name], ALPHA, groups=cp4kge.by_relation)
     generator = torch.Generator().manual_seed(0)
     scores = cp.score(toy.logits.double(), toy.relations, answers=toy.answers, generator=generator)
-    assert scores.values.dtype == torch.float64
+    assert scores.values.dtype == (torch.float32 if name == "rank" else torch.float64)
     if name in ("softmax", "aps", "raps"):  # the same scores as of logits in float32
         assert torch.allclose(scores.values, toy.scores(cp).values, rtol=1e-5, atol=1e-6)
     calibration, test = scores.split(0.5, torch.Generator().manual_seed(0))

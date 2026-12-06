@@ -1,5 +1,14 @@
 # Changes
 
+## Unreleased
+
+### Fixed
+
+- `Rank` builds its ranks in single precision, whatever the precision of the logits.
+  It built them in the precision of the logits, so ranks of float16 and bfloat16 logits
+  collided, and in float16 every rank above 65,504 became infinite: the sets were not
+  top-k sets. More than 2^24 candidates now raise an error.
+
 ## 0.2.0
 
 The first release on PyPI. CP4KGE was rewritten: it does conformal prediction on trained

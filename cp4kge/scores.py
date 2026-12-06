@@ -101,12 +101,19 @@ class RAPS(APS):
 @dataclass(frozen=True)
 class Rank:
     """The rank among the candidates of the query, 1 for the highest logit: conformal
-    top-k sets. Equal logits rank in the order of the entities."""
+    top-k sets. Equal logits rank in the order of the entities. The ranks are in single
+    precision, whatever the logits are in: exact up to 2^24 candidates, which half
+    precision is not (bfloat16 holds integers exactly only up to 256)."""
 
     def __call__(self, logits: Tensor, generator: torch.Generator | None = None) -> Tensor:
+        if logits.shape[1] > 1 << 24:
+            raise ValueError(
+                f"{logits.shape[1]} candidates: Rank is exact only up to 2^24 candidates"
+            )
         order = logits.argsort(dim=1, descending=True, stable=True)
-        ranks = torch.arange(1, logits.shape[1] + 1, dtype=logits.dtype, device=logits.device)
-        return torch.empty_like(logits).scatter_(1, order, ranks.expand_as(logits))
+        ranks = torch.arange(1, logits.shape[1] + 1, dtype=torch.float32, device=logits.device)
+        out = torch.empty_like(logits, dtype=torch.float32)
+        return out.scatter_(1, order, ranks.expand_as(out))
 
 
 @dataclass(frozen=True, eq=False)

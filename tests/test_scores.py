@@ -14,9 +14,11 @@ def test_scores_have_the_shape_of_the_logits(toy, name):
         scores = SCORES[name](logits, torch.Generator().manual_seed(0))
         assert scores.shape == logits.shape
         assert not scores[logits.isfinite()].isnan().any()
-        # the scores made of probabilities are in double precision, whatever the logits
+        # the scores made of probabilities are in double precision and the ranks in
+        # single precision, whatever the logits
         of_probabilities = name in ("softmax", "aps", "raps")
-        assert scores.dtype == (torch.float64 if of_probabilities else dtype)
+        expected = torch.float64 if of_probabilities else dtype
+        assert scores.dtype == (torch.float32 if name == "rank" else expected)
 
 
 @pytest.mark.parametrize("name", ["neg", "minmax", "softmax", "rank"])
@@ -68,6 +70,16 @@ def test_rank():
     logits = torch.tensor([[0.1, 2.0, -1.0, 2.0], [3.0, -torch.inf, 0.0, 1.0]])
     # equal logits rank in the order of the entities
     assert cp4kge.Rank()(logits).tolist() == [[3.0, 1.0, 4.0, 2.0], [1.0, 4.0, 3.0, 2.0]]
+
+
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16, torch.float64])
+def test_rank_is_exact_in_any_precision_of_the_logits(dtype):
+    # more entities than float16 (2,048) and bfloat16 (256) hold as exact integers
+    logits = torch.randn(3, 5000, generator=torch.Generator().manual_seed(0)).to(dtype)
+    ranks = cp4kge.Rank()(logits)
+    assert ranks.dtype == torch.float32
+    assert torch.equal(ranks, cp4kge.Rank()(logits.float()))
+    assert torch.equal(ranks.sort(1).values, torch.arange(1.0, 5001.0).expand(3, -1))
 
 
 def test_scores_of_some_queries(toy):
