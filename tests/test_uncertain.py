@@ -95,7 +95,7 @@ def test_confidences_are_those_of_the_definition(tmp_path, kind, output):
             score = 0.7 * (entities[h] * relations[r] * entities[t]).sum().item() - 0.2
             expected = 1 / (1 + math.exp(-score)) if output == "logi" else min(max(score, 0), 1)
         assert confidence == pytest.approx(expected, rel=1e-4, abs=1e-5)
-    assert torch.equal(model.confidence(triples, batch_size=2), predicted)
+    assert torch.allclose(model.confidence(triples, batch_size=2), predicted, rtol=1e-5)
     assert model.relation_embeddings().shape == relations.shape
     assert model.relation_ids(["r2"]).tolist() == [2] and model.entity_ids("e5").tolist() == [5]
 

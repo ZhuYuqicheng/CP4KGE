@@ -1,7 +1,8 @@
 # Trained models
 
-{py:func}`cp4kge.load` reads a downloaded model. The model then gives the logits of
-queries, which is what a conformal predictor starts from.
+{py:func}`cp4kge.load` reads a downloaded model. A link prediction model then gives the
+logits of queries, which is what a conformal predictor of sets starts from. This page is
+about these models; for the models of uncertain knowledge graphs, see [](intervals.md).
 
 ## Load a model
 
@@ -41,7 +42,8 @@ model = cp4kge.load("runs/best.pt", dataset_folder="runs/my-dataset")
 
 ## Which models can be loaded
 
-A model is a checkpoint of [LibKGE](https://github.com/uma-pi1/kge) of one of six kinds.
+A link prediction model is a checkpoint of [LibKGE](https://github.com/uma-pi1/kge) of one
+of six kinds.
 CP4KGE reads and scores it with PyTorch alone: LibKGE does not need to be installed.
 
 | Kind | Name in LibKGE | Downloadable models |

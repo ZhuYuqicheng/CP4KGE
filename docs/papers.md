@@ -14,8 +14,6 @@ The methods in this version of CP4KGE, and where they come from:
 | `APS` score | {py:class}`cp4kge.APS` | Romano, Sesia, Candès. *Classification with Valid and Adaptive Coverage*. NeurIPS, 2020 |
 | `RAPS` score | {py:class}`cp4kge.RAPS` | Angelopoulos, Bates, Malik, Jordan. *Uncertainty Sets for Image Classifiers using Conformal Prediction*. ICLR, 2021 |
 
-
-
 ## Datasets and models
 
 The downloadable datasets and models are the work of others; see

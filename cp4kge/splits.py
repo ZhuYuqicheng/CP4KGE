@@ -48,6 +48,11 @@ def evaluate_splits(
     The same `seed` gives the same splits, and the same random numbers of a randomized
     score. Split i is that of `Scores.split` with the generator seed `seed * splits + i`.
     """
+    if not isinstance(cp, Conformal):
+        raise TypeError(
+            f"this is a {type(cp).__name__}, not a predictor of sets: an UnKGCP evaluates "
+            "its intervals over random splits itself, with cp.evaluate_splits(residuals)"
+        )
     if splits < 1:
         raise ValueError(f"{splits} splits")
     if not 0 < fraction < 1:

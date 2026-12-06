@@ -41,7 +41,8 @@ class UncertainModel:
     (cut to [0, 1]), and None for BEUrRE; `dataset` the name of its dataset. `entities`
     and `relations` are the names of the entities and of the relations, in the order of
     their ids. `triples` holds the triples [m, 3] (head, relation, tail) of "train",
-    "valid" and "test", as ids, and `confidences` their confidences [m].
+    "valid" and "test", as ids, and `confidences` their confidences [m], in double precision
+    (on the CPU, if the model is on an Apple GPU).
     """
 
     def __init__(
@@ -101,7 +102,13 @@ class UncertainModel:
                 "graph has the confidence of each triple in a fourth column"
             )
         self.triples = {split: rows.to(device) for split, rows in triples.items()}
-        self.confidences = {split: values.to(device) for split, values in confidences.items()}
+        for split in SPLITS:  # a split without triples
+            confidences.setdefault(split, torch.empty(0, dtype=torch.float64))
+        # in double precision, which an Apple GPU does not have: they stay on the CPU there
+        on_mps = torch.device(device).type == "mps"
+        self.confidences = {
+            split: values if on_mps else values.to(device) for split, values in confidences.items()
+        }
         expected = (len(self.entities), len(self.relations))
         if (len(self._entity_embeddings), len(self._relation_embeddings)) != expected:
             raise ValueError(
@@ -183,12 +190,8 @@ class UncertainModel:
         """The triples of a split, or triples [m, 3] given as ids, as the arguments of
         `UnKGCP.score`: (predicted confidences, relations, true confidences). The true
         confidences are those of the split; None for triples given as ids."""
-        confidences = (
-            self.confidences[triples]
-            if isinstance(triples, str) and triples in self.confidences
-            else None
-        )
         rows = self._triples(triples).to(self.device)
+        confidences = self.confidences[triples] if isinstance(triples, str) else None
         return self.confidence(rows), rows[:, 1], confidences
 
     def _triples(self, triples: Tensor | str) -> Tensor:
@@ -209,14 +212,14 @@ class UncertainModel:
         # over that of the box of the tail; Gumbel boxes (Dasgupta et al., 2020). The
         # operations are in the order of the code of BEUrRE, whose models these are.
         head_translation, head_scale, tail_translation, tail_scale = relations.chunk(4, dim=-1)
-        low1, high1 = _box(heads, head_translation, head_scale)
-        low2, high2 = _box(tails, tail_translation, tail_scale)
+        low1, high1, _ = _box(heads, head_translation, head_scale)
+        low2, high2, width2 = _box(tails, tail_translation, tail_scale)
         beta = self._beta
         low = beta * _logsumexp(low1 / beta, low2 / beta)
         low = torch.max(low, torch.max(low1, low2))
         high = -beta * _logsumexp(-high1 / beta, -high2 / beta)
         high = torch.min(high, torch.min(high1, high2))
-        log_confidence = self._log_volume(high - low) - self._log_volume(high2 - low2)
+        log_confidence = self._log_volume(high - low) - self._log_volume(width2)
         return log_confidence.exp().clamp(max=1)  # in single precision it can exceed 1 by 1e-6
 
     def _log_volume(self, width: Tensor) -> Tensor:
@@ -231,11 +234,12 @@ def _logsumexp(x: Tensor, y: Tensor) -> Tensor:
     return torch.logsumexp(torch.stack(torch.broadcast_tensors(x, y)), 0)
 
 
-def _box(entity: Tensor, translation: Tensor, scale: Tensor) -> tuple[Tensor, Tensor]:
-    """The lower and the upper corner of the box of entities, mapped by a relation: an
-    entity embedding holds the lower corner and the log of the width of its box."""
+def _box(entity: Tensor, translation: Tensor, scale: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+    """The lower corner, the upper corner and the width of the box of entities, mapped by a
+    relation: an entity embedding holds the lower corner and the log of the width of its
+    box."""
     low, log_width = entity.chunk(2, dim=-1)
     width = (low + log_width.exp()) - low  # as BEUrRE, which stores the upper corner
     low = low + translation
     width = width * scale.relu()
-    return low, low + width
+    return low, low + width, width

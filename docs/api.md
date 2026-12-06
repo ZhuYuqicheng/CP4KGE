@@ -79,7 +79,8 @@ definitions, and for writing your own.
 ## Groups
 
 A grouping is called with a {py:class}`cp4kge.Scores` object, and returns the group of
-each query as integers `[n]`. See [](guide/groups.md).
+each query as integers `[n]`. The groupings by relation also group the triples of an
+uncertain knowledge graph ({py:class}`cp4kge.Residuals`). See [](guide/groups.md).
 
 ```{eval-rst}
 .. autodata:: Grouping

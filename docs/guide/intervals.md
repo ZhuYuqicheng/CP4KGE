@@ -60,6 +60,10 @@ as ids `[m, 3]` (head, relation, tail); {py:meth}`~cp4kge.UncertainModel.entity_
 For a model of your own, pass the confidences that it predicts to
 {py:meth}`~cp4kge.UnKGCP.score` as a tensor: the predictor needs no more of a model.
 
+{py:func}`cp4kge.load` returns a link prediction model or a model of an uncertain
+knowledge graph, by the kind of the checkpoint. If you check your code with a type
+checker, tell it which: `assert isinstance(model, cp4kge.UncertainModel)`.
+
 ## Residual scores
 
 The interval of a triple is `M ± t * s(M)`, cut to [0, 1]: `M` is the predicted

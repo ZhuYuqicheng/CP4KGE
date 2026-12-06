@@ -397,6 +397,10 @@ def load(
     knowledge graphs, UKGE, PASSLEAF and BEUrRE, as an `UncertainModel`. For example::
 
         model = cp4kge.load("wnrr-complex", device="cuda")
+
+    A type checker cannot tell from a name which of the two a model is: tell it with
+    `assert isinstance(model, cp4kge.Model)`, or make the model of its class from the
+    path of its file, `cp4kge.Model(file)` or `cp4kge.UncertainModel(file)`.
     """
     file = Path(model)
     if not file.is_file():

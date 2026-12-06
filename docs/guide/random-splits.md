@@ -78,6 +78,8 @@ of them by default) and evaluated on the others. The predictor you pass is left 
 is: it need not be calibrated, and what it has learned does not change. A grouping that
 is learned, such as {py:class}`cp4kge.MergedRelations`, is learned anew from the
 calibration queries of every split. The predictor may be a {py:class}`cp4kge.CondKGCP`.
+For prediction intervals, {py:meth}`cp4kge.UnKGCP.evaluate_splits` does the same: see
+[](intervals.md).
 
 The batches are **read twice**: first for the score and the rank of the answer of each
 query, which give what every split learns (the thresholds, and for `CondKGCP` the `k` of

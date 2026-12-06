@@ -1,5 +1,6 @@
 """Conformal prediction for knowledge graph embeddings: prediction sets for link prediction
-queries, from a trained model or from its logits."""
+queries, from a trained model or from its logits, and prediction intervals for the
+confidence of triples of uncertain knowledge graphs."""
 
 from cp4kge.conformal import CondKGCP, Conformal, conformal_quantile
 from cp4kge.evaluation import interval_metrics, metrics

@@ -164,7 +164,7 @@ class UnKGCP:
 
         `predicted` [n] are the confidences that a model predicts of the triples, in
         [0, 1]; `relations` [n] the relations of the triples; `confidences` [n] their true
-        confidences, which are needed to calibrate and to evaluate. The residuals are in
+        confidences, in [0, 1], which are needed to calibrate and to evaluate. The residuals are in
         double precision, on the device of `predicted` (on the CPU from an Apple GPU,
         which has no double precision).
         """
@@ -214,7 +214,7 @@ class UnKGCP:
 
     def covers(self, residuals: Residuals) -> Tensor:
         """[n] bool: the interval of the triple contains its confidence: its residual is
-        at most the threshold."""
+        at most the threshold. Up to rounding, lower <= confidence <= upper."""
         return residuals.residuals <= self._thresholds(residuals)
 
     def evaluate(self, residuals: Residuals, min_triples: int = 10) -> dict[str, float]:

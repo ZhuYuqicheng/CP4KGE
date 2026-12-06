@@ -44,7 +44,8 @@ The documentation is in [docs/](docs/), as Markdown pages:
   [prediction sets](docs/guide/prediction-sets.md), [groups](docs/guide/groups.md),
   [evaluation](docs/guide/evaluation.md),
   [large knowledge graphs](docs/guide/large-graphs.md),
-  [random splits](docs/guide/random-splits.md)
+  [random splits](docs/guide/random-splits.md),
+  [prediction intervals](docs/guide/intervals.md)
 - [API reference](docs/api.md) and [papers](docs/papers.md)
 
 To build the site, see [Installation](docs/installation.md).
