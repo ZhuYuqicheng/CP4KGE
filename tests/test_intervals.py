@@ -1,207 +1,113 @@
-"""Prediction intervals for the confidences of triples: guarantees and edge cases on
-synthetic predictions, and the converted UnKGCP models (third_party/unkge)."""
+"""Prediction intervals for the confidences of triples."""
 
 import math
-from pathlib import Path
 
 import pytest
 import torch
 
-import kgcp
+import cp4kge
 
-R, M, ALPHA = 4, 600, 0.1
-SCORES = [kgcp.AbsoluteResidual(), kgcp.EntropyResidual()]
-ROOT = Path(__file__).parents[1]
+ALPHA = 0.1
 
 
 @pytest.fixture(scope="module")
-def toy():
-    """Triples with confidences, and predictions whose error grows with the relation id."""
+def triples():
+    """(predicted, relations, confidences): the model errs more for relation 2, and for
+    predictions near 0.5; relation 3 has 5 triples."""
     generator = torch.Generator().manual_seed(0)
-    triples = torch.stack(
-        [
-            torch.randint(50, (M,), generator=generator),
-            torch.randint(R, (M,), generator=generator),
-            torch.randint(50, (M,), generator=generator),
-        ],
-        dim=1,
+    n = 6005
+    relations = torch.randint(3, (n,), generator=generator)
+    relations[-5:] = 3
+    predicted = torch.rand(n, generator=generator)
+    noise = torch.tensor([0.03, 0.06, 0.2, 0.06])[relations] * (0.2 + predicted * (1 - predicted))
+    confidences = (predicted + noise * torch.randn(n, generator=generator)).clamp(0, 1)
+    return predicted, relations, confidences.double()
+
+
+@pytest.mark.parametrize("residual", [cp4kge.AbsoluteResidual(), cp4kge.EntropyResidual()])
+def test_intervals_are_the_confidences_within_the_threshold(triples, residual):
+    cp = cp4kge.UnKGCP(residual, ALPHA)
+    calibration, test = cp.score(*triples).split(0.5, torch.Generator().manual_seed(0))
+    cp.calibrate(calibration)
+    k = math.ceil((len(calibration) + 1) * (1 - ALPHA))
+    threshold = calibration.residuals.sort().values[k - 1].item()
+    assert cp.thresholds == {0: threshold}
+    lower, upper = cp.predict(test)
+    reach = threshold * residual.scale(test.predicted)
+    assert torch.equal(lower, (test.predicted - reach).clamp(0, 1))
+    assert torch.equal(upper, (test.predicted + reach).clamp(0, 1))
+    assert torch.equal(cp.width(test), upper - lower)
+    covered = cp.covers(test)
+    inside = (lower - 1e-12 <= test.confidences) & (test.confidences <= upper + 1e-12)
+    assert torch.equal(covered, inside)
+    assert 1 - ALPHA - 0.02 < covered.float().mean() < 1 - ALPHA + 0.02
+    # prediction needs no confidences
+    new = cp.score(triples[0], triples[1])
+    assert new.confidences is None and len(cp.predict(new)[0]) == len(new)
+    with pytest.raises(ValueError, match="not known"):
+        cp.covers(new)
+
+
+def test_entropy_gives_wider_intervals_where_the_model_is_less_certain():
+    predicted = torch.tensor([0.5, 0.1, 0.9, 0.0, 1.0], dtype=torch.float64)
+    scale = cp4kge.EntropyResidual().scale(predicted).tolist()
+    assert scale[0] == pytest.approx(math.log(2))
+    assert scale[1] == pytest.approx(scale[2]) and scale[0] > scale[1] > scale[3] > 0
+    assert scale[3] == pytest.approx(scale[4])
+
+
+def test_groups_of_triples(triples):
+    cp = cp4kge.UnKGCP(cp4kge.AbsoluteResidual(), ALPHA, groups=cp4kge.by_relation)
+    calibration, test = cp.score(*triples).split(0.5, torch.Generator().manual_seed(0))
+    cp.calibrate(calibration)
+    part = calibration[calibration.relations == 2]
+    assert cp.thresholds[2] == cp4kge.conformal_quantile(part.residuals, ALPHA)
+    assert cp.thresholds[0] < cp.thresholds[1] < cp.thresholds[2]
+    for relation in range(3):
+        covered = cp.covers(test[test.relations == relation]).float().mean()
+        assert 1 - ALPHA - 0.04 < covered < 1 - ALPHA + 0.04
+    # too few calibration triples: the interval is all of [0, 1]
+    rare = test[test.relations == 3]
+    assert cp.thresholds[3] == math.inf and len(rare) > 0
+    assert cp.width(rare).tolist() == [1.0] * len(rare)
+    # merged, the rare relation shares the threshold of the nearest one
+    embeddings = torch.tensor([[0.0], [1.0], [5.0], [1.2]])
+    cp = cp4kge.UnKGCP(cp4kge.AbsoluteResidual(), ALPHA, cp4kge.MergedRelations(embeddings, 50))
+    cp.calibrate(calibration)
+    assert cp.grouping.table.tolist() == [0, 1, 2, 1] and sorted(cp.thresholds) == [0, 1, 2]
+    assert cp.width(rare).max() < 1
+
+
+def test_evaluation_over_splits(triples):
+    cp = cp4kge.UnKGCP(cp4kge.EntropyResidual(), ALPHA, groups=cp4kge.by_relation)
+    residuals = cp.score(*triples)
+    metrics = cp.evaluate_splits(residuals, splits=5, fraction=0.4, seed=3, min_triples=1)
+    assert cp.thresholds is None  # the predictor is left as it is
+    covered, width, relations = [], [], []
+    for i in range(5):
+        calibration, test = residuals.split(0.4, torch.Generator().manual_seed(3 * 5 + i))
+        cp.calibrate(calibration)
+        covered.append(cp.covers(test))
+        width.append(cp.width(test))
+        relations.append(test.relations)
+    expected = cp4kge.interval_metrics(
+        torch.cat(covered), torch.cat(width), torch.cat(relations), ALPHA, 1
     )
-    confidences = torch.rand(M, generator=generator, dtype=torch.float64)
-    triples = kgcp.UncertainTriples.from_triples(triples, confidences)
-    noise = torch.randn(M, generator=generator, dtype=torch.float64)
-    predicted = (confidences + 0.05 * (1 + triples.relation) * noise).clamp(0, 1)
-    return triples, predicted
+    assert metrics == expected
+    assert set(metrics) == {
+        "coverage", "width", "full", "covgap", "ucr", "ucg", "cond_width", "relations"
+    }  # fmt: skip
+    assert cp.evaluate(test, min_triples=1)["relations"] == 4
 
 
-def random_splits(residuals, n, fraction=0.5):
-    return [residuals.split(fraction, torch.Generator().manual_seed(i)) for i in range(n)]
-
-
-def test_residual_scores():
-    predicted = torch.tensor([0.0, 0.5, 0.9, 1.0], dtype=torch.float64)
-    assert torch.equal(kgcp.AbsoluteResidual().scale(predicted), torch.ones(4, dtype=torch.float64))
-    scale = kgcp.EntropyResidual().scale(predicted)
-    assert scale[1].item() == pytest.approx(math.log(2))
-    assert scale[2].item() == pytest.approx(-0.9 * math.log(0.9) - 0.1 * math.log(0.1))
-    assert scale[0] > 0 and scale[0].item() == pytest.approx(scale[3].item())  # clipped
-
-
-@pytest.mark.parametrize("score", SCORES, ids=lambda s: type(s).__name__)
-def test_marginal_coverage(toy, score):
-    """Expected coverage is exactly k / (n + 1), k = ceil((n + 1)(1 - alpha)), without ties."""
-    triples, predicted = toy
-    residuals = kgcp.residuals(predicted, triples, score)
-    splits = random_splits(residuals, 1000, fraction=20 / M)
-    intervals = (kgcp.SplitConformal(ALPHA).calibrate(cal).predict(test) for cal, test in splits)
-    coverage = kgcp.evaluate_intervals(intervals, ALPHA)["coverage"]
-    n = len(splits[0][0])
-    expected = math.ceil((n + 1) * (1 - ALPHA)) / (n + 1)
-    assert expected - 0.01 <= coverage <= expected + 0.01
-
-
-def relation_coverage(residuals, cp):
-    covered, relation = [], []
-    for cal, test in random_splits(residuals, 300):
-        covered.append(cp.calibrate(cal).predict(test).covered)
-        relation.append(test.queries.relation)
-    covered, relation = torch.cat(covered).float(), torch.cat(relation)
-    return torch.stack([covered[relation == r].mean() for r in range(R)])
-
-
-@pytest.mark.parametrize("score", SCORES, ids=lambda s: type(s).__name__)
-def test_relation_conditional_coverage(toy, score):
-    triples, predicted = toy
-    residuals = kgcp.residuals(predicted, triples, score)
-    assert relation_coverage(residuals, kgcp.MondrianConformal(ALPHA)).min() >= 1 - ALPHA - 0.01
-    # marginal calibration under-covers the relation with the largest errors
-    assert relation_coverage(residuals, kgcp.SplitConformal(ALPHA)).min() < 1 - ALPHA - 0.02
-
-
-@pytest.mark.parametrize("score", SCORES, ids=lambda s: type(s).__name__)
-def test_intervals(toy, score):
-    triples, predicted = toy
-    residuals = kgcp.residuals(predicted, triples, score)
-    cal, test = residuals.split(0.5, torch.Generator().manual_seed(0))
-    intervals = kgcp.SplitConformal(ALPHA).calibrate(cal).predict(test)
-    t = intervals.thresholds
-    assert t.dtype == torch.float64 and (t == t[0]).all()
-    scale = score.scale(test.predicted)
-    assert torch.equal(intervals.lower, (test.predicted - t * scale).clamp(0, 1))
-    assert torch.equal(intervals.upper, (test.predicted + t * scale).clamp(0, 1))
-    c = test.queries.confidence
-    assert torch.equal(intervals.covered, (intervals.lower <= c) & (c <= intervals.upper))
-    # too few calibration triples (8 < 1 / alpha - 1): all of [0, 1]
-    full = kgcp.SplitConformal(ALPHA).calibrate(cal[:8]).predict(test)
-    assert (full.width == 1).all() and full.covered.all()
-    assert kgcp.evaluate_intervals(full, ALPHA)["full"] == 1
-
-
-def test_residuals_split(toy):
-    triples, predicted = toy
-    residuals = kgcp.residuals(predicted, triples, kgcp.EntropyResidual())
-    cal, test = residuals.split(0.25, torch.Generator().manual_seed(0))
-    rows = [cal.queries.triple, test.queries.triple]
-    assert (len(rows[0]), len(rows[1])) == (M // 4, 3 * M // 4)
-    assert set(rows[0].tolist()) | set(rows[1].tolist()) == set(range(M))
-    for part, row in zip((cal, test), rows, strict=True):
-        assert torch.equal(part.predicted, predicted[row])
-        assert torch.equal(part.true, residuals.true[row])
-
-
-def test_residuals_of_a_model(toy):
-    """A model's confidences, in batches, give the residuals of precomputed confidences."""
-    triples, predicted = toy
-
-    class Model:
-        def confidence(self, batch):
-            return predicted.float()[batch.triple]
-
-    score = kgcp.EntropyResidual()
-    from_model = kgcp.residuals(Model(), triples, score, batch_size=64)
-    assert torch.equal(from_model.true, kgcp.residuals(predicted.float(), triples, score).true)
-
-
-def test_mondrian_over_merged_relations(toy):
-    triples, predicted = toy
-    residuals = kgcp.residuals(predicted, triples, kgcp.EntropyResidual())
-    cal, _ = residuals.split(0.5, torch.Generator().manual_seed(0))
-    merged = kgcp.MergedRelations(torch.randn(R, 8), min_size=1)
-    by_relation = kgcp.MondrianConformal(ALPHA).calibrate(cal)
-    assert kgcp.MondrianConformal(ALPHA, merged).calibrate(cal).thresholds == by_relation.thresholds
-
-
-def test_condkgcp_predicts_answer_sets_only(toy):
-    triples, predicted = toy
-    residuals = kgcp.residuals(predicted, triples, kgcp.AbsoluteResidual())
-    with pytest.raises(TypeError):
-        kgcp.CondKGCP(ALPHA, kgcp.by_relation).calibrate(residuals)
-
-
-def test_evaluate_intervals(toy):
-    triples, predicted = toy
-    residuals = kgcp.residuals(predicted, triples, kgcp.AbsoluteResidual())
-    splits = random_splits(residuals, 3)
-    intervals = [kgcp.MondrianConformal(ALPHA).calibrate(cal).predict(t) for cal, t in splits]
-    metrics = kgcp.evaluate_intervals(intervals, ALPHA)
-    covered = torch.cat([i.covered for i in intervals]).double()
-    width = torch.cat([i.width for i in intervals])
-    relation = torch.cat([i.queries.relation for i in intervals])
-    assert metrics["coverage"] == pytest.approx(covered.mean().item())
-    assert metrics["width"] == pytest.approx(width.mean().item())
-    gaps = torch.stack([(1 - ALPHA) - covered[relation == r].mean() for r in range(R)])
-    widths = torch.stack([width[relation == r].mean() for r in range(R)])
-    assert metrics["covgap"] == pytest.approx(gaps.abs().mean().item())
-    assert metrics["ucr"] == pytest.approx((gaps > 0).double().mean().item())
-    assert metrics["cond_width"] == pytest.approx(widths.mean().item())
-    assert metrics["relations"] == R
-
-
-def test_uncertain_triples():
-    triples = torch.tensor([[0, 1, 2], [2, 0, 1]])
-    kg = kgcp.KG("toy", {"test": triples}, ["a", "b", "c"], ["r", "s"])
-    with pytest.raises(ValueError):
-        kg.uncertain_triples("test")
-    kg = kgcp.KG(
-        "toy", {"test": triples}, ["a", "b", "c"], ["r", "s"], {"test": torch.tensor([0.5, 1])}
-    )
-    test = kg.uncertain_triples("test")
-    assert test.head.tolist() == [0, 2] and test.relation.tolist() == [1, 0]
-    assert test.tail.tolist() == [2, 1] and test.triple.tolist() == [0, 1]
-    assert test.confidence.dtype == torch.float64 and test.confidence.tolist() == [0.5, 1]
-
-
-UNKGCP = ["ukge_logi", "passleaf", "beurre"]
-# UnKGCP's Table 1 on PPI5k (mean of 10 models): model -> score -> coverage, width. Its UKGE
-# values are those of the ukge_rect models (docs/prediction_intervals.md), not ukge_logi.
-TABLE_1 = {
-    "passleaf": {"absolute": (0.90, 0.21), "entropy": (0.90, 0.20)},
-    "beurre": {"absolute": (0.90, 0.25), "entropy": (0.90, 0.26)},
-}
-
-
-def load_unkgcp(model: str) -> kgcp.LibKGE:
-    path = ROOT / "models" / "unkgcp" / f"ppi5k-{model}" / "seed0.pt"
-    if not path.exists():
-        pytest.skip(f"no converted model {path} (see third_party/unkge/README.md)")
-    return kgcp.LibKGE(path, device="cpu")
-
-
-@pytest.mark.parametrize("name", UNKGCP)
-def test_unkgcp_model(name):
-    """The confidences of the dataset, and the paper's protocol: calibrated on the
-    validation triples, the intervals of the test triples are those of Table 1."""
-    model = load_unkgcp(name)
-    kg = model.kg
-    assert {s: len(c) for s, c in kg.confidences.items()} == {
-        s: len(kg.split(s)) for s in ("train", "valid", "test")
-    }
-    valid, test = kg.uncertain_triples("valid"), kg.uncertain_triples("test")
-    assert ((test.confidence > 0) & (test.confidence <= 1)).all()
-    for score_name, score in zip(("absolute", "entropy"), SCORES, strict=True):
-        cp = kgcp.SplitConformal(ALPHA).calibrate(kgcp.residuals(model, valid, score))
-        metrics = kgcp.evaluate_intervals(cp.predict(kgcp.residuals(model, test, score)), ALPHA)
-        assert metrics["coverage"] == pytest.approx(1 - ALPHA, abs=0.01)
-        if name in TABLE_1:  # one model; the table's are means over 10
-            coverage, width = TABLE_1[name][score_name]
-            assert metrics["coverage"] == pytest.approx(coverage, abs=0.01)
-            assert metrics["width"] == pytest.approx(width, abs=0.015)
+def test_what_is_refused(triples):
+    predicted, relations, _ = triples
+    cp = cp4kge.UnKGCP(cp4kge.AbsoluteResidual(), ALPHA)
+    with pytest.raises(RuntimeError, match="not calibrated"):
+        cp.predict(cp.score(predicted, relations))
+    with pytest.raises(ValueError, match=r"in \[0, 1\]"):
+        cp.score(predicted + 1, relations)
+    with pytest.raises(ValueError, match="one confidence per triple"):
+        cp.score(predicted[:, None].expand(-1, 3), relations)
+    with pytest.raises(ValueError, match="alpha"):
+        cp4kge.UnKGCP(cp4kge.AbsoluteResidual(), 1.5)

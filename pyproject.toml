@@ -1,78 +1,91 @@
 [project]
 name = "cp4kge"
-version = "0.1.0"
-description = "A unified library for conformal prediction on knowledge graph embeddings."
+dynamic = ["version"]  # that of cp4kge/__init__.py
+description = "Conformal prediction for knowledge graph embeddings."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Yuqicheng Zhu" }]
 requires-python = ">=3.10"
-# kgcp itself needs only PyTorch: it calibrates the logits (or confidences) of any model.
-# The backends that load models are optional: the extra below, and [dependency-groups].
 dependencies = ["torch>=2.0"]
 keywords = [
     "knowledge graph embedding",
     "conformal prediction",
     "uncertainty quantification",
     "link prediction",
+    "uncertain knowledge graph",
 ]
 classifiers = [
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Typing :: Typed",
 ]
 
-[project.optional-dependencies]
-pykeen = ["pykeen>=1.10"]  # the PyKEEN backend: kgcp.PyKEEN
+[project.scripts]
+cp4kge = "cp4kge.cli:main"  # lists and downloads datasets and models
 
 [project.urls]
 Repository = "https://github.com/ZhuYuqicheng/CP4KGE"
+Documentation = "https://github.com/ZhuYuqicheng/CP4KGE/tree/main/docs"
+Issues = "https://github.com/ZhuYuqicheng/CP4KGE/issues"
+Changelog = "https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CHANGELOG.md"
 Models = "https://huggingface.co/Yuqicheng/CP4KGE-models"
 
 [dependency-groups]
-dev = [
-    "ipykernel>=7.3.0",
-    "matplotlib>=3.10.9",
-    "optuna>=5.0.0",
-    "pykeen>=1.10",
-    "pytest",
-    "scipy>=1.15.3",
-    "tqdm>=4.70.1",
-]
-# The LibKGE backend (kgcp.LibKGE) and the models of uncertain knowledge graphs: the
-# packages in third_party/. They are not on PyPI, so they are a dependency group of this
-# repository, not an extra of the published package (which could not name them).
-libkge = ["libkge", "unkge"]
-modal = [
-    "modal>=1.6.1",
-]
+dev = ["pytest", "ruff", "mypy"]
+docs = ["sphinx>=9", "furo", "myst-parser>=5"]
 
-[tool.uv]
-default-groups = ["dev", "libkge"]  # what `uv sync` installs in a clone
-
-[tool.uv.sources]
-libkge = { path = "third_party/libkge", editable = true }
-unkge = { path = "third_party/unkge", editable = true }
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.11" }  # Sphinx 9 and MyST-Parser 5 need it; the package does not
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/kgcp"]
+[tool.hatch.version]
+path = "cp4kge/__init__.py"
 
-# Without this list, the source distribution would hold every file of the repository that
-# .gitignore does not name: results, notebooks, third_party/, local drafts.
-[tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/README.md", "/LICENSE"]
+[tool.hatch.build.targets.wheel]
+packages = ["cp4kge"]
+
+[tool.hatch.build.targets.sdist]  # the package with its tests and documentation, no more
+include = [
+    "/cp4kge",
+    "/tests",
+    "/docs",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/CITATION.cff",
+    "/CONTRIBUTING.md",
+    "/LICENSE",
+]
+exclude = ["/docs/_build"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+extend-exclude = ["old"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["cp4kge", "conftest"]
+
+[tool.ruff.lint.per-file-ignores]
+"cp4kge/hub.py" = ["E501"]  # the tables of files and their checksums
+
+[tool.mypy]
+files = ["cp4kge"]

@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use CP4KGE, please cite the paper of the method you use. For conformal prediction sets of knowledge graph embedding models in general, that is the paper below."
+title: "CP4KGE: conformal prediction for knowledge graph embeddings"
+type: software
+authors:
+  - family-names: Zhu
+    given-names: Yuqicheng
+repository-code: "https://github.com/ZhuYuqicheng/CP4KGE"
+license: MIT
+preferred-citation:
+  type: conference-paper
+  title: "Conformalized Answer Set Prediction for Knowledge Graph Embedding"
+  authors:
+    - family-names: Zhu
+      given-names: Yuqicheng
+    - family-names: Potyka
+      given-names: Nico
+    - family-names: Pan
+      given-names: Jiarong
+    - family-names: Xiong
+      given-names: Bo
+    - family-names: He
+      given-names: Yunjie
+    - family-names: Kharlamov
+      given-names: Evgeny
+    - family-names: Staab
+      given-names: Steffen
+  collection-title: "Proceedings of the 2025 Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics: Human Language Technologies (Volume 1: Long Papers)"
+  year: 2025
+  month: 4
+  start: 731
+  end: 750
+  publisher:
+    name: "Association for Computational Linguistics"
+  doi: "10.18653/v1/2025.naacl-long.32"
+  url: "https://aclanthology.org/2025.naacl-long.32/"
