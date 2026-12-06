@@ -33,13 +33,15 @@ The downloadable datasets and models are the work of others; see
 
 If you use CP4KGE, cite it together with the paper of the method you use.
 
-CP4KGE itself:
+CP4KGE itself, archived on Zenodo with the DOI
+[10.5281/zenodo.24909213](https://doi.org/10.5281/zenodo.24909213) for all its versions:
 
 ```bibtex
 @software{zhu-2026-cp4kge,
     title = "{CP4KGE}: Conformal Prediction for Knowledge Graph Embeddings",
     author = "Zhu, Yuqicheng",
     version = "0.1.1",
+    doi = "10.5281/zenodo.24909213",
     url = "https://github.com/ZhuYuqicheng/CP4KGE",
     license = "MIT",
 }
