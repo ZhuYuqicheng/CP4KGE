@@ -31,7 +31,19 @@ The downloadable datasets and models are the work of others; see
 
 ## Citing CP4KGE
 
-If you use CP4KGE, cite the paper of the method you use.
+If you use CP4KGE, cite it together with the paper of the method you use.
+
+CP4KGE itself:
+
+```bibtex
+@software{zhu-2026-cp4kge,
+    title = "{CP4KGE}: Conformal Prediction for Knowledge Graph Embeddings",
+    author = "Zhu, Yuqicheng",
+    version = "0.2.0",
+    url = "https://github.com/ZhuYuqicheng/CP4KGE",
+    license = "MIT",
+}
+```
 
 Prediction sets for link prediction ({py:class}`cp4kge.Conformal`, KGCP):
 
