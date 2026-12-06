@@ -1,0 +1,40 @@
+{
+  "title": "CP4KGE: conformal prediction for knowledge graph embeddings",
+  "upload_type": "software",
+  "description": "<p>CP4KGE is a Python library for conformal prediction on trained knowledge graph embedding (KGE) models. It constructs prediction sets for link prediction queries (KGCP, Mondrian conformal prediction, CondKGCP) and prediction intervals for the confidence of triples of uncertain knowledge graphs (UnKGCP), from the logits of any model, and loads 129 trained models.</p><p>Documentation: <a href=\"https://cp4kge.readthedocs.io\">cp4kge.readthedocs.io</a>. Package: <a href=\"https://pypi.org/project/cp4kge/\">pypi.org/project/cp4kge</a>.</p>",
+  "creators": [
+    {
+      "name": "Zhu, Yuqicheng",
+      "affiliation": "University of Oslo",
+      "orcid": "0000-0001-5845-5401"
+    }
+  ],
+  "license": "mit",
+  "keywords": [
+    "knowledge graph embedding",
+    "conformal prediction",
+    "uncertainty quantification",
+    "link prediction",
+    "uncertain knowledge graph"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.18653/v1/2025.naacl-long.32",
+      "relation": "references",
+      "scheme": "doi",
+      "resource_type": "publication-conferencepaper"
+    },
+    {
+      "identifier": "10.18653/v1/2025.findings-acl.215",
+      "relation": "references",
+      "scheme": "doi",
+      "resource_type": "publication-conferencepaper"
+    },
+    {
+      "identifier": "10.18653/v1/2025.emnlp-main.441",
+      "relation": "references",
+      "scheme": "doi",
+      "resource_type": "publication-conferencepaper"
+    }
+  ]
+}
