@@ -15,7 +15,6 @@ device that you name in `cp4kge.load`, the CPU by default:
 |---|---|
 | CPU | Tested. |
 | NVIDIA GPU (CUDA) | Tested. |
-| Apple GPU (MPS) | Not tested yet. An Apple GPU has no double precision, so the scores made of probabilities (`Softmax`, `APS`, `RAPS`) are computed on the CPU. |
 
 ## Install
 
