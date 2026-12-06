@@ -8,6 +8,7 @@ authors:
     affiliation: University of Oslo
     orcid: "https://orcid.org/0000-0001-5845-5401"
 version: 0.1.1
+doi: "10.5281/zenodo.24909213"  # all versions; Zenodo archives every release
 repository-code: "https://github.com/ZhuYuqicheng/CP4KGE"
 url: "https://cp4kge.readthedocs.io"
 license: MIT

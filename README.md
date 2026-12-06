@@ -1,5 +1,13 @@
 # CP4KGE: conformal prediction for knowledge graph embeddings
 
+[![PyPI](https://img.shields.io/pypi/v/cp4kge)](https://pypi.org/project/cp4kge/)
+[![CI](https://github.com/ZhuYuqicheng/CP4KGE/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZhuYuqicheng/CP4KGE/actions/workflows/ci.yml)
+[![Documentation](https://readthedocs.org/projects/cp4kge/badge/?version=latest)](https://cp4kge.readthedocs.io)
+[![License: MIT](https://img.shields.io/pypi/l/cp4kge)](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24909213.svg)](https://doi.org/10.5281/zenodo.24909213)
+[![Models on Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97-models-yellow)](https://huggingface.co/Yuqicheng/CP4KGE-models)
+[![Demo](https://img.shields.io/badge/demo-live-brightgreen)](https://zhuyuqicheng.github.io/CP4KGE/)
+
 ![CP4KGE: a knowledge graph with a missing link, the ranking of a KGE model cut where the prediction set ends, and the prediction set with its true answer](https://raw.githubusercontent.com/ZhuYuqicheng/CP4KGE/main/docs/cp4kge_cover.png)
 
 CP4KGE turns the scores of a **trained** knowledge graph embedding (KGE) model into
@@ -71,6 +79,8 @@ says how to build it from a clone.
 If you use CP4KGE, cite it together with the paper of the method you use: see
 [papers](https://cp4kge.readthedocs.io/en/latest/papers.html), which has the BibTeX entries, or
 [CITATION.cff](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CITATION.cff).
+Every release is archived on Zenodo; the DOI
+[10.5281/zenodo.24909213](https://doi.org/10.5281/zenodo.24909213) names all of them.
 
 ## Development
 
