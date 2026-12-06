@@ -17,7 +17,7 @@ import torch
 import cp4kge
 from conftest import SCORES, available
 from cp4kge import HEAD, TAIL, models
-from cp4kge.models import _Config, _read, _read_restricted
+from cp4kge.models import _Config, _dataset, _read, _read_restricted
 
 E, R = 12, 3  # entities, relations
 KINDS = ("distmult", "complex", "rescal", "transe", "rotate", "conve")
@@ -463,6 +463,19 @@ def test_where_models_are_found(tmp_path, monkeypatch):
     link.symlink_to(elsewhere)
     (tmp_path / "linked" / "datasets").symlink_to(tmp_path / "home" / "datasets")
     assert cp4kge.load("link", data=tmp_path / "linked").name == "link"
+
+
+def test_missing_dataset(tmp_path):
+    """The command to download a missing dataset is given only for a folder where that
+    command stores it: <dir>/datasets/<name>."""
+    with pytest.raises(
+        FileNotFoundError, match=r"cp4kge download nations --dir .*elsewhere`, or name"
+    ):
+        _dataset(tmp_path / "elsewhere" / "datasets" / "nations", None, None)
+    for folder in (tmp_path / "kg" / "nations", Path("nations")):
+        with pytest.raises(FileNotFoundError, match=r"train.txt: name the folder") as error:
+            _dataset(folder, None, None)
+        assert "cp4kge download" not in str(error.value)
 
 
 def test_what_is_refused(tmp_path):

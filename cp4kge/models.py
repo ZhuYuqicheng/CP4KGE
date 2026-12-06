@@ -512,10 +512,10 @@ def _dataset(
     for split in SPLITS:
         file = folder / f"{split}.txt"
         if not file.is_file():
+            # the command stores a dataset in <dir>/datasets/<name>: only for such a folder
             command = f"`cp4kge download {folder.name} --dir {folder.parent.parent}`"
-            download = (
-                f"download the dataset with {command}, or " if folder.name in DATASETS else ""
-            )
+            downloaded_here = folder.name in DATASETS and folder.parent.name == "datasets"
+            download = f"download the dataset with {command}, or " if downloaded_here else ""
             raise FileNotFoundError(
                 f"no file {file}: {download}name the folder of the dataset with `dataset_folder`"
             )
