@@ -204,8 +204,8 @@ Cutting the sets by rank costs coverage, which the threshold gives back in part:
 `eps` is learned from the calibration queries of the group, and it is too low for a group
 with few of them. Merging relations keeps the groups large.
 
-{py:func}`cp4kge.evaluate_splits` does not evaluate `CondKGCP` yet: calibrate and
-evaluate it split by split, with {py:meth}`cp4kge.Scores.split`.
+{py:func}`cp4kge.evaluate_splits` evaluates `CondKGCP` over random splits as it does
+`Conformal`: see [](random-splits.md).
 
 ## Your own grouping
 

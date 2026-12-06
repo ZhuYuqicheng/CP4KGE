@@ -75,15 +75,16 @@ coverage 0.902, mean set size 4.2
 
 For each split, the predictor is calibrated on a random `fraction` of the queries (half
 of them by default) and evaluated on the others. The predictor you pass is left as it
-is: it need not be calibrated, and its thresholds do not change. A grouping that is
-learned, such as {py:class}`cp4kge.MergedRelations`, is learned anew from the calibration
-queries of every split.
+is: it need not be calibrated, and what it has learned does not change. A grouping that
+is learned, such as {py:class}`cp4kge.MergedRelations`, is learned anew from the
+calibration queries of every split. The predictor may be a {py:class}`cp4kge.CondKGCP`.
 
-The batches are **read twice**: first for the score of the answer of each query, which
-gives the thresholds of every split; then for the set sizes, which are counted batch by
-batch and not kept. Both readings must give the same batches. The batches of a model and
-a list of batches can be read again. A generator can be read only once: pass the function
-that makes it, as above, and not the generator it returned.
+The batches are **read twice**: first for the score and the rank of the answer of each
+query, which give what every split learns (the thresholds, and for `CondKGCP` the `k` of
+every group); then for the set sizes, which are counted batch by batch and not kept.
+Both readings must give the same batches. The batches of a model and a list of batches
+can be read again. A generator can be read only once: pass the function that makes it,
+as above, and not the generator it returned.
 
 Memory is that of one batch, and of a few numbers per query and split. For the 100
 splits of FB15k-237 with `Softmax` on an NVIDIA RTX 3090, that is 0.5 GB in batches of

@@ -168,8 +168,6 @@ def test_condkgcp(toy):
 
     with pytest.raises(ValueError, match="gamma"):
         cp4kge.CondKGCP(cp4kge.APS(), ALPHA, groups=cp4kge.by_relation, gamma=2)
-    with pytest.raises(NotImplementedError, match="CondKGCP"):
-        cp4kge.evaluate_splits(cp, [(toy.logits, toy.relations, None, toy.answers)])
 
 
 def test_prediction_needs_no_answers(toy):

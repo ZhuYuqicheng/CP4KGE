@@ -1,5 +1,7 @@
 """Evaluation over random splits, a batch of queries at a time."""
 
+import copy
+
 import pytest
 import torch
 
@@ -27,7 +29,7 @@ def all_scores_kept(cp, batches, splits, fraction, seed):
     kept and split. Every relation counts (min_queries=1)."""
     generator = torch.Generator().manual_seed((seed + 1) * splits)
     scores = cp4kge.Scores.concat([cp.score(*batch, generator) for batch in batches()])
-    cp = cp4kge.Conformal(cp.nonconformity, cp.alpha, cp.groups)
+    cp = copy.copy(cp)
     covered, size, relations, directions = [], [], [], []
     for i in range(splits):
         generator = torch.Generator().manual_seed(seed * splits + i)
@@ -57,6 +59,17 @@ def test_a_learned_grouping_is_learned_in_every_split(toy):
     metrics = cp4kge.evaluate_splits(cp, batches, splits=5, fraction=0.4, seed=3, min_queries=1)
     assert metrics == all_scores_kept(cp, batches, splits=5, fraction=0.4, seed=3)
     assert cp.thresholds is None and cp.grouping is None
+
+
+@pytest.mark.parametrize("name", ["softmax", "rank"])  # rank: many candidates score the same
+def test_condkgcp_over_splits(toy, name):
+    embeddings = torch.tensor([[0.0], [1.0], [5.0], [9.0], [6.5]])
+    groups = cp4kge.MergedRelations(embeddings, 300)
+    cp = cp4kge.CondKGCP(SCORES[name], ALPHA, groups, gamma=0.5)
+    batches = batches_of(toy)
+    metrics = cp4kge.evaluate_splits(cp, batches, splits=5, fraction=0.4, seed=3, min_queries=1)
+    assert metrics == all_scores_kept(cp, batches, splits=5, fraction=0.4, seed=3)
+    assert cp.thresholds is None and cp.top_k is None
 
 
 @pytest.mark.parametrize("name", SCORES)

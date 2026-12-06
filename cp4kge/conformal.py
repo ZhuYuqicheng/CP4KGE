@@ -145,7 +145,12 @@ class Conformal:
     def covers(self, scores: Scores) -> Tensor:
         """[n] bool: the prediction set of the query contains its answer."""
         answer_scores = _answer_scores(scores)
-        return _in_set(answer_scores, self._thresholds(scores, answer_scores))
+        covered = _in_set(answer_scores, self._thresholds(scores, answer_scores))
+        top_k = self._top_k(scores)
+        if top_k is not None:  # the answer ranks within the k of its query, too
+            ranks = _answer_ranks(scores)
+            covered &= (ranks <= top_k.to(ranks.device)).to(covered.device)
+        return covered
 
     def size(self, scores: Scores) -> Tensor:
         """[n] the number of entities in the prediction set of each query."""
@@ -179,26 +184,51 @@ class Conformal:
         the answers. A method that learns something else of a group overrides this."""
         self.thresholds = _group_quantiles(_answer_scores(scores), groups, self.alpha)
 
+    def _top_k(self, scores: Scores) -> Tensor | None:
+        """[n] the k of each query, if the sets are cut to the candidates that rank within
+        k: more than the number of entities for a query whose set is not cut. None, as
+        here, if no set is cut. A method that cuts the sets by rank overrides this.
+
+        The sets of a predictor are those of the threshold (`_thresholds`) and of the k of
+        each query: `covers`, `size`, `predict` and `evaluate_splits` are made of the two."""
+        return None
+
     def _set_thresholds(self, scores: Scores, values: Tensor) -> Tensor:
         """[n] the threshold of the set of each query: the candidates that score at most it
-        are the set (`_in_set`). Here that of the group of the query. A method whose sets
-        depend on the scores `values` [n, E] of the candidates too overrides this, and
-        `covers`, which must say the same of the answer without those scores."""
-        return self._thresholds(scores, values)
+        are the set (`_in_set`). That of the group of the query, or one that is lower and
+        keeps only the candidates ranked within the k of the query."""
+        thresholds = self._thresholds(scores, values)
+        top_k = self._top_k(scores)
+        if top_k is None:
+            return thresholds
+        top_k = top_k.to(values.device).clamp(max=values.shape[1])
+        lowest = min(int(top_k.max()) + 1, values.shape[1]) if len(top_k) else 0
+        for rows in _chunks(values):  # bounds the memory that finding the lowest scores takes
+            ordered = values[rows].topk(lowest, dim=1, largest=False).values
+            thresholds[rows] = _cut(ordered, thresholds[rows, None], top_k[rows, None]).squeeze(1)
+        return thresholds
 
     def _thresholds(self, scores: Scores, like: Tensor) -> Tensor:
         """[n] the threshold of each query, that of its group, in the precision and on the
         device of the scores `like`; +inf, which gives all candidates, for a group without
         calibration queries."""
-        of_queries = self._of_groups(self.thresholds, scores, math.inf)
-        return torch.tensor(of_queries, dtype=like.dtype, device=like.device)
+        return self._of_groups(self.thresholds, scores, math.inf, like.dtype, like.device)
 
-    def _of_groups(self, learned: dict | None, scores: Scores, default: float) -> list:
-        """What was learned of the group of each query; `default` for a group without
+    def _of_groups(
+        self,
+        learned: dict | None,
+        scores: Scores,
+        default: float,
+        dtype: torch.dtype,
+        device: torch.device,
+    ) -> Tensor:
+        """[n] what was learned of the group of each query; `default` for a group without
         calibration queries."""
         if learned is None or self.grouping is None:
             raise RuntimeError("the predictor is not calibrated: call calibrate first")
-        return [learned.get(group, default) for group in self.grouping(scores).tolist()]
+        keys, group = self.grouping(scores).unique(return_inverse=True)
+        of_groups = [learned.get(key, default) for key in keys.tolist()]
+        return torch.tensor(of_groups, dtype=dtype, device=device)[group.to(device)]
 
 
 class CondKGCP(Conformal):
@@ -241,14 +271,6 @@ class CondKGCP(Conformal):
         self.top_k: dict[int, int] | None = None  # group -> k(g), once calibrated
         self.top_k_miscoverage: dict[int, float] | None = None  # group -> eps(g)
 
-    def covers(self, scores: Scores) -> Tensor:
-        """[n] bool: the prediction set of the query contains its answer."""
-        ranks = _answer_ranks(scores)
-        # a group without calibration queries: all candidates
-        top_k = self._of_groups(self.top_k, scores, torch.iinfo(torch.long).max)
-        within = ranks <= torch.tensor(top_k, dtype=torch.long, device=ranks.device)
-        return super().covers(scores) & within.to(_answer_scores(scores).device)
-
     def _learn(self, scores: Scores, groups: Tensor) -> None:
         answer_scores, ranks = _answer_scores(scores), _answer_ranks(scores)
         groups = groups.to(answer_scores.device)
@@ -266,26 +288,12 @@ class CondKGCP(Conformal):
             thresholds[group] = conformal_quantile(of_answers, level)
         self.thresholds, self.top_k, self.top_k_miscoverage = thresholds, top_k, miscoverages
 
-    def _set_thresholds(self, scores: Scores, values: Tensor) -> Tensor:
-        """[n] the lower of the threshold of the group and of the threshold that keeps the
-        candidates ranked within k(g): those that score below the (k(g) + 1)-th smallest
-        score of the query."""
-        thresholds = super()._set_thresholds(scores, values)
-        num_entities = values.shape[1]
-        of_queries = self._of_groups(self.top_k, scores, num_entities)
-        top_k = torch.tensor(of_queries, dtype=torch.long, device=values.device)
-        top_k = top_k.clamp(max=num_entities)
-        smallest = min(int(top_k.max()) + 1, num_entities) if len(top_k) else 0
-        lowest = torch.full_like(thresholds, -torch.inf)
-        for rows in _chunks(values):  # bounds the memory that finding the lowest scores takes
-            ordered = values[rows].topk(smallest, dim=1, largest=False).values
-            index = top_k[rows, None].clamp(max=smallest - 1)
-            beyond = ordered.gather(1, index).squeeze(1)  # the first score that is not within
-            within = torch.nextafter(beyond, lowest[rows])
-            thresholds[rows] = torch.where(
-                top_k[rows] < num_entities, thresholds[rows].minimum(within), thresholds[rows]
-            )
-        return thresholds
+    def _top_k(self, scores: Scores) -> Tensor:
+        """[n] k(g) of the group of each query; all candidates for a group without
+        calibration queries."""
+        everything = torch.iinfo(torch.long).max
+        device = scores.relations.device
+        return self._of_groups(self.top_k, scores, everything, torch.long, device)
 
 
 def _group_quantiles(scores: Tensor, groups: Tensor, alpha: float) -> dict[int, float]:
@@ -340,13 +348,31 @@ def _in_set(scores: Tensor, thresholds: Tensor) -> Tensor:
     return scores <= thresholds.clamp(max=torch.finfo(scores.dtype).max)
 
 
-def _sizes(scores: Tensor, thresholds: Tensor) -> Tensor:
-    """[n, k] the sizes of the sets of each query for k thresholds: of the scores [n, E],
-    how many are in the set (`_in_set`) of each of the thresholds [n, k] of their query.
-    Sorts the scores once, instead of comparing them with every threshold."""
-    limits = thresholds.clamp(max=torch.finfo(scores.dtype).max)
+def _cut(ordered: Tensor, thresholds: Tensor, top_k: Tensor) -> Tensor:
+    """[n, t] the thresholds [n, t] of queries, lowered to keep only the candidates that
+    rank within the `top_k` [n, t] of the query: for a top k, those that score below its
+    (k + 1)-th smallest score, as the rank of a candidate counts the candidates that score
+    at most what it scores. `ordered` [n, m] holds the m smallest scores of each query in
+    increasing order; a k of m or more does not lower the threshold."""
+    m = ordered.shape[1]
+    if m == 0:
+        return thresholds
+    beyond = ordered.gather(1, top_k.clamp(max=m - 1))  # the first score that is not within
+    within = torch.nextafter(beyond, torch.full_like(beyond, -torch.inf))
+    return torch.where(top_k < m, thresholds.minimum(within), thresholds)
+
+
+def _sizes(scores: Tensor, thresholds: Tensor, top_k: Tensor | None = None) -> Tensor:
+    """[n, t] the sizes of the sets of each query for t thresholds: of the scores [n, E],
+    how many are in the set (`_in_set`) of each of the thresholds [n, t] of their query,
+    and rank within the `top_k` [n, t] that goes with it, if given. Sorts the scores once,
+    instead of comparing them with every threshold."""
     sizes = torch.empty(thresholds.shape, dtype=torch.long, device=scores.device)
     for rows in _chunks(scores):  # bounds the memory that sorting takes
         ordered = scores[rows].sort(1).values
-        sizes[rows] = torch.searchsorted(ordered, limits[rows].contiguous(), right=True)
+        limits = thresholds[rows]
+        if top_k is not None:
+            limits = _cut(ordered, limits, top_k[rows])
+        limits = limits.clamp(max=torch.finfo(scores.dtype).max)
+        sizes[rows] = torch.searchsorted(ordered, limits.contiguous(), right=True)
     return sizes
