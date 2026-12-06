@@ -1,7 +1,7 @@
 # Builds the documentation and publishes it with GitHub Pages.
 #
 # It runs only when it is started by hand (Actions > Documentation > Run workflow), until
-# two things are decided: Pages of this repository serves the demo page of version 0.1 at
+# two things are decided: Pages of this repository serves the demo page of the code before the release at
 # its address today, which this site would replace; and Pages must be set to deploy from
 # a workflow (Settings > Pages > Build and deployment > Source: "GitHub Actions"). Once
 # both are settled, add `push: {branches: [main]}` to the triggers below.

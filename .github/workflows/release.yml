@@ -3,7 +3,7 @@
 #
 # Needs, once: on PyPI, a trusted publisher for this repository, the workflow release.yml
 # and the environment "pypi" (https://docs.pypi.org/trusted-publishers/); no token is
-# stored. The version is that of cp4kge/__init__.py, which the tag must name: v0.2.0.
+# stored. The version is that of cp4kge/__init__.py, which the tag must name: v0.1.0.
 name: Release
 
 on:
