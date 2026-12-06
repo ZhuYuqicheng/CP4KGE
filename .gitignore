@@ -10,3 +10,4 @@ data/
 docs/_build/
 dist/
 build/
+/old/

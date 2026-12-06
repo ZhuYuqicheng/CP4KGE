@@ -2,6 +2,10 @@
 
 ## 0.1.1
 
+- The code before the rewrite of 0.1.0 is no longer in the repository (it was in `old/`).
+  Its last state, with its scripts and results, stays at commit
+  [`ff29453`](https://github.com/ZhuYuqicheng/CP4KGE/tree/ff29453).
+- The demo page is in `demo/` and says what the release offers.
 - NumPy is a dependency. CP4KGE does not use it, but PyTorch printed `Failed to initialize
   NumPy` on import when it was missing, as after `pip install cp4kge` in a new environment.
 

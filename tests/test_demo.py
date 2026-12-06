@@ -49,7 +49,7 @@ def test_model_file_is_current(export):
 
 def test_benchmark_is_current(export):
     if not export.RESULTS.is_dir():
-        pytest.skip("no old/results/conformal")
+        pytest.skip("no results of the benchmark (see demo/export.py)")
     assert same(export.benchmark(), stored("benchmark"))
 
 

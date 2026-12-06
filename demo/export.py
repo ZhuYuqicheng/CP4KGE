@@ -7,12 +7,13 @@ cp4kge in JavaScript. This script writes the two files of demo/data/:
 
 - sets-umls-transe.js: the logits that TransE gives all candidates of every test query of
   UMLS, as 16-bit floats, with the known answers of train and valid filtered out. The
-  model is models/umls-transe/seed1.pt, trained with old/configs/umls-transe.yaml
+  model is models/umls-transe/seed1.pt, trained with demo/umls-transe.yaml
   (demo/README.md). The file also holds `reference`: the metrics that cp4kge computes from
   exactly these numbers for a fixed calibration split (the even rows calibrate, the odd
   rows are tested), for every nonconformity score. The page's engine recomputes them to
   check its JavaScript against cp4kge.
-- benchmark.js: the benchmark table of the page, from old/results/conformal/.
+- benchmark.js: the benchmark table of the page, from the results of the benchmark
+  (--results; they are in results/conformal/ of commit ff29453).
 
 It then stamps the page: the address of every style and script in demo/index.html ends
 in ?v=<hash of the file>, so that a changed file has a new address and no browser cache
@@ -40,6 +41,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "demo" / "index.html"
 OUT = PAGE.parent / "data"
 MODEL = ROOT / "models" / "umls-transe" / "seed1.pt"
+# results/conformal/ of commit ff29453, the benchmark: by default where a local copy of that
+# code keeps it (old/, which git ignores)
 RESULTS = ROOT / "old" / "results" / "conformal"
 
 SCORES: dict[str, cp4kge.ScoreFunction] = {
@@ -105,13 +108,13 @@ def export_sets(checkpoint: Path = MODEL, dataset_folder: Path | None = None) ->
     }
 
 
-def benchmark(alpha: float = 0.1) -> dict:
-    """The benchmark of prediction sets under marginal calibration, as in
-    old/results/conformal/: per dataset the number of models, the range of their coverage
-    with the Softmax score, and the scores with the smallest sets (the mean over the
-    models, as it is shown)."""
+def benchmark(results: Path = RESULTS, alpha: float = 0.1) -> dict:
+    """The benchmark of prediction sets under marginal calibration, from its results
+    (results/conformal/ of commit ff29453): per dataset the number of models, the range of
+    their coverage with the Softmax score, and the scores with the smallest sets (the mean
+    over the models, as it is shown)."""
     rows = []
-    for file in sorted([*RESULTS.glob("*-test.csv"), *(RESULTS / "libkge").glob("*-test.csv")]):
+    for file in sorted([*results.glob("*-test.csv"), *(results / "libkge").glob("*-test.csv")]):
         rows += [
             row
             for row in csv.DictReader(file.open())
@@ -175,6 +178,13 @@ def main() -> None:
         help="the folder of UMLS, if it is not where `cp4kge download umls` stores it",
     )
     parser.add_argument(
+        "--results",
+        type=Path,
+        default=RESULTS,
+        help="the results of the benchmark, results/conformal/ of commit ff29453 (default: "
+        "old/results/conformal); without them, data/benchmark.js is kept as it is",
+    )
+    parser.add_argument(
         "--stamp",
         action="store_true",
         help="only stamp the addresses in the page, without exporting the data again",
@@ -187,8 +197,11 @@ def main() -> None:
         key = f"sets-{sets['dataset']}-{sets['model']}"
         size = write(key, sets)
         print(f"{key}: {size / 1024:.0f} KiB, {len(sets['reference'])} reference results")
-        size = write("benchmark", benchmark())
-        print(f"benchmark: {size / 1024:.1f} KiB")
+        if args.results.is_dir():
+            size = write("benchmark", benchmark(args.results))
+            print(f"benchmark: {size / 1024:.1f} KiB")
+        else:
+            print(f"benchmark: kept, no results in {args.results}")
     PAGE.write_text(stamped(PAGE.read_text()))
     print(f"{PAGE.relative_to(ROOT)}: addresses stamped")
 

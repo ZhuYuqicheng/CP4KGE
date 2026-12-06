@@ -1076,7 +1076,7 @@ const library = (() => {
     results.forEach((result) => cell("em", "", `${(100 * result.coverage).toFixed(1)}%`));
   }
 
-  /* The benchmark of prediction sets (data/benchmark.js, from old/results/conformal): per
+  /* The benchmark of prediction sets (data/benchmark.js, from the results of the benchmark): per
      dataset the number of models, the range of their coverage with the Softmax score, and
      the scores with the smallest sets under marginal calibration. */
   const BENCHMARK = window.KGCP_DATA.benchmark.datasets.map((row) => [

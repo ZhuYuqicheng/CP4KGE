@@ -29,8 +29,9 @@ It loads no fonts, scripts or styles from other sites.
 | `story.js` | the numbers of the story, computed with the engine from the model file; the scroll driver |
 | `scenes.js` | the figures and their animations, one module per part of the story |
 | `data/sets-umls-transe.js` | what the model predicted, written by `export.py` |
-| `data/benchmark.js` | the benchmark table of screen 17, written by the same script from `old/results/conformal/` |
+| `data/benchmark.js` | the benchmark table of screen 17, written by the same script from the results of the benchmark |
 | `export.py` | writes `data/` and stamps the page (not part of the published page) |
+| `umls-transe.yaml` | the LibKGE configuration of the model of the story (not part of the published page) |
 
 ## What it computes
 
@@ -40,9 +41,13 @@ opens: the rankings, the prediction sets (with the Softmax score, at 90% unless 
 moves the coverage level of screen 11), coverage and set size over 100 random calibration
 splits, calibration on only 10 or 100 queries, and Platt scaling on randomly generated
 negatives. Two things are not computed in the browser: the benchmark table, which comes
-from `old/results/conformal/`, and the counts in the text of screens 16 to 18.
+from the results of the benchmark, and the counts in the text of screens 16 to 18.
 
-The benchmark was run with the code before the rewrite of version 0.1.0 (in `old/`). The
+The benchmark was run with the code before the rewrite of version 0.1.0, which is no
+longer in the repository: its last state, with the results in `results/conformal/`, is
+commit [`ff29453`](https://github.com/ZhuYuqicheng/CP4KGE/tree/ff29453). To write the
+table again, give the export these results, from a checkout of that commit:
+`uv run demo/export.py --results <checkout>/results/conformal`. The
 table of the page shows its link prediction part: the 45 tuned models of Nations, UMLS
 and Kinship and the 24 models of LibKGE, 69 models on seven datasets. Run again with
 `cp4kge` 0.1.0, the 45 tuned models give the same coverage and set sizes (Neg, MinMax,
@@ -56,10 +61,11 @@ not run again.
 query, the logits of all candidates as 16-bit floats, with the known answers of train and
 valid filtered out. It reads the model with `cp4kge.load` and UMLS from where
 `cp4kge download umls` stores it (or `--dataset-folder`). The model is a TransE trained
-with LibKGE and [old/configs/umls-transe.yaml](../old/configs/umls-transe.yaml). It is not
+with LibKGE and [umls-transe.yaml](umls-transe.yaml). It is not
 one of the downloadable models, and its file is not in the repository: it uses the
 Euclidean norm, so that the distances that the page draws are the distances of the model.
-Training is not part of CP4KGE; the code before version 0.1.0, in `old/`, trained it.
+Training is not part of CP4KGE; the code before version 0.1.0 (commit `ff29453`) trained
+it.
 
 A retrained model is similar, not identical, so the numbers of the page change slightly.
 
