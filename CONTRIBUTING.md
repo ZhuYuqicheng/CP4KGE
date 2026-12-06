@@ -30,7 +30,7 @@ sphinx-build -W docs docs/_build/html   # the documentation, without a warning
 
 Tests of downloaded models are skipped until the models are there:
 `cp4kge download ppi5k-ukge_logi-seed0 --dataset nations umls kinship` gets the small
-ones and one model of an uncertain knowledge graph (33 MB), which are enough for the
+ones and one model of an uncertain knowledge graph (42 MB), which are enough for the
 examples of all pages on a CPU.
 
 ## Conventions
