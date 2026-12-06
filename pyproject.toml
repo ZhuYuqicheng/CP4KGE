@@ -44,6 +44,9 @@ Models = "https://huggingface.co/Yuqicheng/CP4KGE-models"
 dev = ["pytest", "ruff", "mypy"]
 docs = ["sphinx>=9", "furo", "myst-parser>=5"]
 
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.11" }  # Sphinx 9 and MyST-Parser 5 need it; the package does not
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
