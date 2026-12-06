@@ -2,6 +2,8 @@
 
 Conformal prediction for knowledge graph embeddings.
 
+![CP4KGE: a knowledge graph with a missing link, the ranking of a KGE model cut where the prediction set ends, and the prediction set with its true answer](cp4kge_cover.png)
+
 A knowledge graph embedding (KGE) model answers a link prediction query, such as
 *(Marie Curie, born in, ?)*, with a ranking of all entities. A ranking does not say how
 many of its top entities to trust. CP4KGE turns the scores of a **trained** model into a

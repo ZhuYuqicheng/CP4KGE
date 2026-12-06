@@ -15,7 +15,6 @@ device that you name in `cp4kge.load`, the CPU by default:
 |---|---|
 | CPU | Tested. |
 | NVIDIA GPU (CUDA) | Tested. |
-| Apple GPU (MPS) | Not tested yet. An Apple GPU has no double precision, so the scores made of probabilities (`Softmax`, `APS`, `RAPS`) are computed on the CPU. |
 
 ## Install
 
@@ -72,8 +71,9 @@ uncertain knowledge graph once it is downloaded.
 
 ## Build this documentation
 
-The pages are Markdown files in `docs/` of the repository. To build the site from a
-clone, install Sphinx with the theme and the Markdown parser, and run it:
+The site is at <https://cp4kge.readthedocs.io>, which Read the Docs builds at every change
+of `main`. The pages are Markdown files in `docs/` of the repository. To build the site
+from a clone, install Sphinx with the theme and the Markdown parser, and run it:
 
 ```bash
 pip install --group docs
