@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.1
+
+- NumPy is a dependency. CP4KGE does not use it, but PyTorch printed `Failed to initialize
+  NumPy` on import when it was missing, as after `pip install cp4kge` in a new environment.
+
 ## 0.1.0
 
 The first release, and the first on PyPI. CP4KGE was rewritten before it: it does

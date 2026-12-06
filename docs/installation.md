@@ -3,8 +3,9 @@
 ## Requirements
 
 - Python 3.10 or newer.
-- [PyTorch](https://pytorch.org/get-started/locally/) 2.0 or newer. CP4KGE needs no other
-  package.
+- [PyTorch](https://pytorch.org/get-started/locally/) 2.0 or newer.
+- NumPy, which CP4KGE does not use: PyTorch prints a warning when it is imported without
+  it. PyTorch before 2.3 needs NumPy 1 (`pip install "numpy<2"`).
 
 The tests pass with Python 3.10 and PyTorch 2.0, and with current versions of both.
 
@@ -22,8 +23,8 @@ device that you name in `cp4kge.load`, the CPU by default:
 pip install cp4kge
 ```
 
-This installs PyTorch if it is missing. To use a GPU, install the PyTorch build for your
-hardware first, as its [installation page](https://pytorch.org/get-started/locally/)
+This installs PyTorch and NumPy if they are missing. To use a GPU, install the PyTorch
+build for your hardware first, as its [installation page](https://pytorch.org/get-started/locally/)
 describes.
 
 It also installs the command `cp4kge`, which downloads datasets and trained models (see
@@ -32,9 +33,6 @@ It also installs the command `cp4kge`, which downloads datasets and trained mode
 ```bash
 cp4kge download nations-complex-seed1
 ```
-
-PyTorch may print `Failed to initialize NumPy` when it is imported without NumPy. CP4KGE
-does not use NumPy, and the warning is harmless; `pip install numpy` silences it.
 
 ## Install from a clone
 
