@@ -61,7 +61,7 @@ how to build the site.
 
 ## Citing
 
-If you use CP4KGE, cite the paper of the method you use: see
+If you use CP4KGE, cite it together with the paper of the method you use: see
 [papers](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/docs/papers.md), which has the BibTeX entries, or
 [CITATION.cff](https://github.com/ZhuYuqicheng/CP4KGE/blob/main/CITATION.cff).
 
