@@ -2,16 +2,18 @@
 queries, from a trained model or from its logits."""
 
 from cp4kge.conformal import CondKGCP, Conformal, conformal_quantile
-from cp4kge.evaluation import metrics
+from cp4kge.evaluation import interval_metrics, metrics
 from cp4kge.groups import (
     Grouping,
     LearnedGrouping,
     MergedRelations,
     RelationGroups,
+    WithRelations,
     by_direction,
     by_relation,
     marginal,
 )
+from cp4kge.intervals import AbsoluteResidual, EntropyResidual, Residuals, ResidualScore, UnKGCP
 from cp4kge.models import Model, Queries, load
 from cp4kge.scores import (
     APS,
@@ -26,14 +28,17 @@ from cp4kge.scores import (
     Softmax,
 )
 from cp4kge.splits import evaluate_splits
+from cp4kge.uncertain import UncertainModel
 
 __all__ = [
     "APS",
     "HEAD",
     "RAPS",
     "TAIL",
+    "AbsoluteResidual",
     "CondKGCP",
     "Conformal",
+    "EntropyResidual",
     "Grouping",
     "LearnedGrouping",
     "MergedRelations",
@@ -43,13 +48,19 @@ __all__ = [
     "Queries",
     "Rank",
     "RelationGroups",
+    "ResidualScore",
+    "Residuals",
     "ScoreFunction",
     "Scores",
     "Softmax",
+    "UnKGCP",
+    "UncertainModel",
+    "WithRelations",
     "by_direction",
     "by_relation",
     "conformal_quantile",
     "evaluate_splits",
+    "interval_metrics",
     "load",
     "marginal",
     "metrics",

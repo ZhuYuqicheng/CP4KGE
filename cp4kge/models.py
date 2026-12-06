@@ -20,7 +20,7 @@ from collections import OrderedDict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import torch
 from torch import Tensor
@@ -28,7 +28,11 @@ from torch import Tensor
 from cp4kge.scorers import SCORERS
 from cp4kge.scores import HEAD, TAIL
 
+if TYPE_CHECKING:
+    from cp4kge.uncertain import UncertainModel
+
 SPLITS = ("train", "valid", "test")
+CONFIDENCE_KINDS = ("ukge", "beurre")  # they predict the confidence of a triple: uncertain.py
 CHUNK = 1 << 24  # the logits that are computed at a time, in numbers
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -122,14 +126,20 @@ class Model:
         *,
         dataset_folder: str | os.PathLike | None = None,
         device: torch.device | str = "cpu",
+        _checkpoint: dict | None = None,  # that of the file, if `load` has read it
     ):
         file = Path(file).absolute()  # not resolved: a link stays where it is
-        checkpoint = _read(file)
+        checkpoint = _read(file) if _checkpoint is None else _checkpoint
         options = checkpoint["config"].options
         kind, reciprocal, wrapped = options["model"], False, {}
         if kind == "reciprocal_relations_model":
             wrapped = options[kind]["base_model"]
             kind, reciprocal = wrapped["type"], True
+        if kind in CONFIDENCE_KINDS:
+            raise ValueError(
+                f"{file.stem} is a model of an uncertain knowledge graph ({kind}): it predicts "
+                "the confidence of triples, and is a cp4kge.UncertainModel"
+            )
         if kind not in SCORERS:
             raise ValueError(
                 f"{file.stem} is a model of the kind {kind}, which cp4kge does not score: "
@@ -155,7 +165,7 @@ class Model:
         folder = Path(dataset_folder or file.parent.parent / "datasets" / self.dataset)
         meta = (checkpoint.get("dataset") or {}).get("meta") or {}
         ids = meta.get("entity_ids"), meta.get("relation_ids")
-        self.entities, self.relations, triples = _dataset(folder, *ids)
+        self.entities, self.relations, triples, _ = _dataset(folder, *ids)
         self.triples = {split: rows.to(device) for split, rows in triples.items()}
         expected = (self.num_entities, self.num_relations * (2 if reciprocal else 1))
         if (len(self._entity_embeddings), len(self._relation_embeddings)) != expected:
@@ -372,7 +382,7 @@ def load(
     device: torch.device | str = "cpu",
     data: str | os.PathLike | None = None,
     dataset_folder: str | os.PathLike | None = None,
-) -> Model:
+) -> Model | UncertainModel:
     """A downloaded model, with the triples of its dataset.
 
     `model` is the name of a model that `scripts/download_models.py` downloaded, such as
@@ -382,8 +392,9 @@ def load(
     where the download scripts store them. `dataset_folder` is the folder of the dataset
     of the model, if it is not where the download scripts store it (see `Model`).
 
-    The models are checkpoints of LibKGE, of the kinds DistMult, ComplEx, RESCAL, TransE,
-    RotatE and ConvE. For example::
+    The models are checkpoints of LibKGE. Those of link prediction, of the kinds DistMult,
+    ComplEx, RESCAL, TransE, RotatE and ConvE, load as a `Model`; those of uncertain
+    knowledge graphs, UKGE, PASSLEAF and BEUrRE, as an `UncertainModel`. For example::
 
         model = cp4kge.load("wnrr-complex", device="cuda")
     """
@@ -399,7 +410,14 @@ def load(
                 f"`python scripts/download_models.py {model}`, or name the folder of your "
                 "downloads with `data` or the environment variable CP4KGE_HOME"
             )
-    return Model(file, dataset_folder=dataset_folder, device=device)
+    checkpoint = _read(file)
+    if checkpoint["config"].options["model"] in CONFIDENCE_KINDS:
+        from cp4kge.uncertain import UncertainModel  # it imports this module
+
+        return UncertainModel(
+            file, dataset_folder=dataset_folder, device=device, _checkpoint=checkpoint
+        )
+    return Model(file, dataset_folder=dataset_folder, device=device, _checkpoint=checkpoint)
 
 
 def data_folder(data: str | os.PathLike | None = None) -> Path:
@@ -427,9 +445,10 @@ def _embeddings(weights: Mapping[str, Tensor], embedder: str) -> Tensor:
 
 def _dataset(
     folder: Path, entity_names: Sequence[str] | None, relation_names: Sequence[str] | None
-) -> tuple[list[str], list[str], dict[str, Tensor]]:
-    """The names of the entities and of the relations, in the order of their ids, and the
-    triples of the splits as ids.
+) -> tuple[list[str], list[str], dict[str, Tensor], dict[str, Tensor]]:
+    """The names of the entities and of the relations, in the order of their ids, the
+    triples of the splits as ids, and the confidences of the triples of the splits whose
+    files have them, in a fourth column (uncertain knowledge graphs).
 
     A checkpoint that holds the names gives the ids. Without them, entities and relations
     are numbered as LibKGE numbers them when it prepares a dataset: by first appearance in
@@ -441,7 +460,7 @@ def _dataset(
     def id_of(name: str, ids: dict[str, int], given: Sequence[str] | None) -> int:
         return ids.setdefault(name, len(ids)) if given is None else ids[name]
 
-    triples = {}
+    triples, confidences = {}, {}
     for split in SPLITS:
         file = folder / f"{split}.txt"
         if not file.is_file():
@@ -450,12 +469,14 @@ def _dataset(
                 f"`python scripts/download_datasets.py {folder.name}`, or name its folder "
                 "with `dataset_folder`"
             )
-        rows = []
+        rows, fourth = [], []
         with open(file, encoding="utf-8") as lines:  # text mode: \r\n is read as \n
             for line in lines:
                 if not line.strip():
                     continue
-                head, relation, tail = line.rstrip("\n").split("\t")[:3]
+                columns = line.rstrip("\n").split("\t")
+                head, relation, tail = columns[:3]
+                fourth.extend(columns[3:4])
                 try:
                     row = (
                         id_of(head, entities, entity_names),
@@ -469,7 +490,13 @@ def _dataset(
                     ) from None
                 rows.append(row)
         triples[split] = torch.tensor(rows, dtype=torch.long).reshape(-1, 3)
-    return list(entities), list(relations), triples
+        if rows and len(fourth) == len(rows):
+            try:
+                values = [float(confidence) for confidence in fourth]
+            except ValueError:
+                continue  # a fourth column that holds something else
+            confidences[split] = torch.tensor(values, dtype=torch.float64)
+    return list(entities), list(relations), triples, confidences
 
 
 class _Config:

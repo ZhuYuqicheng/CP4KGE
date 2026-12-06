@@ -226,9 +226,7 @@ class Conformal:
         calibration queries."""
         if learned is None or self.grouping is None:
             raise RuntimeError("the predictor is not calibrated: call calibrate first")
-        keys, group = self.grouping(scores).unique(return_inverse=True)
-        of_groups = [learned.get(key, default) for key in keys.tolist()]
-        return torch.tensor(of_groups, dtype=dtype, device=device)[group.to(device)]
+        return _of_groups(learned, self.grouping(scores), default, dtype, device)
 
 
 class CondKGCP(Conformal):
@@ -294,6 +292,16 @@ class CondKGCP(Conformal):
         everything = torch.iinfo(torch.long).max
         device = scores.relations.device
         return self._of_groups(self.top_k, scores, everything, torch.long, device)
+
+
+def _of_groups(
+    learned: dict, groups: Tensor, default: float, dtype: torch.dtype, device: torch.device
+) -> Tensor:
+    """[n] what was learned of the group of each query, by the groups [n] of the queries;
+    `default` for a group that is not among the learned ones."""
+    keys, group = groups.unique(return_inverse=True)
+    of_groups = [learned.get(key, default) for key in keys.tolist()]
+    return torch.tensor(of_groups, dtype=dtype, device=device)[group.to(device)]
 
 
 def _group_quantiles(scores: Tensor, groups: Tensor, alpha: float) -> dict[int, float]:

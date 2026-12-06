@@ -20,6 +20,9 @@ See [](guide/models.md).
 .. autoclass:: Queries
    :members:
    :special-members: __len__, __getitem__
+
+.. autoclass:: UncertainModel
+   :members:
 ```
 
 ## Conformal predictor
@@ -97,6 +100,9 @@ each query as integers `[n]`. See [](guide/groups.md).
 
 .. autoclass:: LearnedGrouping
    :members:
+
+.. autoclass:: WithRelations
+   :members:
 ```
 
 ## Evaluation
@@ -105,4 +111,26 @@ each query as integers `[n]`. See [](guide/groups.md).
 .. autofunction:: metrics
 
 .. autofunction:: evaluate_splits
+
+.. autofunction:: interval_metrics
+```
+
+## Prediction intervals
+
+For the confidences of triples of uncertain knowledge graphs. See [](guide/intervals.md).
+
+```{eval-rst}
+.. autoclass:: UnKGCP
+   :members:
+
+.. autoclass:: ResidualScore
+   :members:
+
+.. autoclass:: AbsoluteResidual
+
+.. autoclass:: EntropyResidual
+
+.. autoclass:: Residuals
+   :members:
+   :special-members: __len__, __getitem__
 ```

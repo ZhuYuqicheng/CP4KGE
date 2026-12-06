@@ -1,6 +1,7 @@
 """The models of the download scripts that are downloaded: each one, loaded and scored by
 cp4kge, gives the filtered validation MRR that its checkpoint recorded when LibKGE trained
-it. Models that are not downloaded are skipped; those of the large benchmarks run on a GPU
+it; a model of an uncertain knowledge graph gives the errors of its paper.
+Models that are not downloaded are skipped; those of the large benchmarks run on a GPU
 only."""
 
 import pytest
@@ -24,6 +25,7 @@ def file_of(name: str):
 
 def test_which_models_are_scored():
     assert len(SCORED) == 69
+    # the others are models of uncertain knowledge graphs: they predict confidences
     assert {MODELS[name].model for name in set(MODELS) - set(SCORED)} == {
         "ukge_logi",
         "ukge_rect",
@@ -66,10 +68,31 @@ def test_recorded_validation_mrr(name):
     )
 
 
-@pytest.mark.parametrize(
-    "name", ["cn15k-ukge_logi-seed0", "nl27k-passleaf-seed0", "ppi5k-beurre-seed0"]
-)
-def test_models_of_uncertain_graphs_are_refused(name):
+# Table 2 of UnKGCP (Zhu, Wu et al., 2025): the mean squared and the mean absolute error of
+# the predicted confidences of the test triples, to two digits
+PAPER = {
+    ("cn15k", "ukge_logi"): (0.24, 0.41),
+    ("nl27k", "ukge_logi"): (0.05, 0.11),
+    ("ppi5k", "ukge_logi"): (0.01, 0.04),
+    ("cn15k", "passleaf"): (0.24, 0.41),
+    ("nl27k", "passleaf"): (0.06, 0.11),
+    ("ppi5k", "passleaf"): (0.01, 0.03),
+    ("cn15k", "beurre"): (0.12, 0.28),
+    ("nl27k", "beurre"): (0.03, 0.12),
+    ("ppi5k", "beurre"): (0.01, 0.06),
+}
+
+
+@pytest.mark.parametrize(("dataset", "kind"), PAPER)
+def test_errors_of_the_models_of_uncertain_graphs(dataset, kind):
+    name = f"{dataset}-{kind}-seed0"
     file_of(name)
-    with pytest.raises(ValueError, match="which cp4kge does not score"):
-        cp4kge.load(name)
+    model = cp4kge.load(name)
+    assert isinstance(model, cp4kge.UncertainModel) and model.dataset == dataset
+    assert model.kind == ("beurre" if kind == "beurre" else "ukge")
+    predicted, _, confidences = model.batch("test")
+    assert predicted.min() >= 0 and predicted.max() <= 1
+    errors = predicted.double() - confidences
+    mse, mae = PAPER[dataset, kind]
+    assert errors.square().mean().item() == pytest.approx(mse, abs=0.0075)
+    assert errors.abs().mean().item() == pytest.approx(mae, abs=0.0075)

@@ -466,9 +466,9 @@ def test_what_is_refused(tmp_path):
         cp4kge.load(write_model(home, "conve")[0], data=home)
 
     config = _Config()
-    config.options = {"model": "ukge", "dataset": {"name": "toy"}, "ukge": {}}
+    config.options = {"model": "transh", "dataset": {"name": "toy"}, "transh": {}}
     torch.save({"config": config, "model": [{}, {}]}, home / "models" / "other.pt")
-    with pytest.raises(ValueError, match="of the kind ukge, which cp4kge does not score"):
+    with pytest.raises(ValueError, match="of the kind transh, which cp4kge does not score"):
         cp4kge.load("other", data=home)
 
     other = home / "datasets" / "other"  # a dataset with one more entity

@@ -9,14 +9,12 @@ The methods in this version of CP4KGE, and where they come from:
 | Conformal prediction sets for link prediction with KGE models | {py:class}`cp4kge.Conformal` | Zhu et al., [NAACL 2025](https://aclanthology.org/2025.naacl-long.32/) (KGCP) |
 | One threshold per group of queries (Mondrian conformal prediction) | `groups=` of {py:class}`cp4kge.Conformal` | Vovk, Gammerman, Shafer. *Algorithmic Learning in a Random World*. Springer, 2005 |
 | Conformal prediction per group of merged relations, with rank calibration | {py:class}`cp4kge.CondKGCP`, {py:class}`cp4kge.MergedRelations` | Zhu et al., [Findings of ACL 2025](https://aclanthology.org/2025.findings-acl.215/) (CondKGCP); rank calibration: Shi, Ghosh, Belkhouja, Doppa, Yan. *Conformal Prediction for Class-wise Coverage via Augmented Label Rank Calibration*. NeurIPS, 2024 |
+| Prediction intervals for the confidence of triples of uncertain knowledge graphs | {py:class}`cp4kge.UnKGCP`, {py:class}`cp4kge.EntropyResidual` | Zhu, Wu et al. *Certainty in Uncertainty: Reasoning over Uncertain Knowledge Graphs with Statistical Guarantees*. [EMNLP 2025](https://aclanthology.org/2025.emnlp-main.441/) (UnKGCP) |
 | `Softmax` score | {py:class}`cp4kge.Softmax` | Sadinle, Lei, Wasserman. *Least Ambiguous Set-Valued Classifiers with Bounded Error Levels*. JASA, 2019 |
 | `APS` score | {py:class}`cp4kge.APS` | Romano, Sesia, Candès. *Classification with Valid and Adaptive Coverage*. NeurIPS, 2020 |
 | `RAPS` score | {py:class}`cp4kge.RAPS` | Angelopoulos, Bates, Malik, Jordan. *Uncertainty Sets for Image Classifiers using Conformal Prediction*. ICLR, 2021 |
 
-One method of the authors of CP4KGE is not in this version yet: UnKGCP, prediction
-intervals for the confidence of triples in uncertain knowledge graphs (Zhu, Wu et al.
-*Certainty in Uncertainty: Reasoning over Uncertain Knowledge Graphs with Statistical
-Guarantees*. [EMNLP 2025](https://aclanthology.org/2025.emnlp-main.441/)).
+
 
 ## Datasets and models
 

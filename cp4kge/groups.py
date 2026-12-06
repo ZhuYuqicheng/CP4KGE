@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import torch
 from torch import Tensor
@@ -18,12 +18,23 @@ from cp4kge.scores import Scores
 Grouping = Callable[[Scores], Tensor]
 
 
-def marginal(queries: Scores) -> Tensor:
+class WithRelations(Protocol):
+    """What a grouping by relation needs of queries: their relations. The scores of
+    queries have them (`Scores`), and so have the residuals of the triples of an
+    uncertain knowledge graph (`Residuals`), which these groupings therefore group too."""
+
+    @property
+    def relations(self) -> Tensor:
+        """[n] the relation of each query."""
+        ...
+
+
+def marginal(queries: WithRelations) -> Tensor:
     """One group: all queries share a threshold."""
     return torch.zeros_like(queries.relations)
 
 
-def by_relation(queries: Scores) -> Tensor:
+def by_relation(queries: WithRelations) -> Tensor:
     """One group per relation: the queries of a relation share a threshold."""
     return queries.relations
 
@@ -46,11 +57,11 @@ class LearnedGrouping(Protocol):
         ...
 
 
-def fitted(groups: Grouping | LearnedGrouping, calibration: Scores) -> Grouping:
+def fitted(groups: Any, calibration: Any) -> Any:
     """The grouping of a predictor for these calibration queries: `groups` itself, or what
     it learns from the queries if it is a `LearnedGrouping`."""
     fit = getattr(groups, "fit", None)
-    return groups if fit is None else fit(calibration)  # type: ignore[return-value]
+    return groups if fit is None else fit(calibration)
 
 
 @dataclass(frozen=True, eq=False)
@@ -60,7 +71,7 @@ class RelationGroups:
     table: Tensor
     """[R] the group of each relation."""
 
-    def __call__(self, queries: Scores) -> Tensor:
+    def __call__(self, queries: WithRelations) -> Tensor:
         """[n] the group of each query: that of its relation."""
         relations = queries.relations.long()
         if len(relations) and not 0 <= int(relations.min()) <= int(relations.max()) < len(
@@ -98,7 +109,7 @@ class MergedRelations:
         embeddings = embeddings.detach().float()
         self._distances = torch.cdist(embeddings, embeddings, p=1)  # [R, R], once per model
 
-    def fit(self, calibration: Scores) -> RelationGroups:
+    def fit(self, calibration: WithRelations) -> RelationGroups:
         """The groups of relations, from the number of calibration queries of each
         relation."""
         num_relations, device = len(self._distances), self._distances.device

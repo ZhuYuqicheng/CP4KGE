@@ -86,9 +86,10 @@ There are three families of models:
 The seeds of a model are trainings that differ only in their random seed: the spread of a
 result over them shows how much it depends on the training run.
 
-{py:func}`cp4kge.load` reads the models of the first two families, 69 in all. The models
-of uncertain knowledge graphs predict the confidence of a triple, and cannot be loaded
-yet.
+{py:func}`cp4kge.load` reads them all. The 69 models of the first two families give the
+logits of link prediction queries, for prediction sets ([](models.md)). The models of
+uncertain knowledge graphs predict the confidence of a triple, for prediction intervals
+([](intervals.md)).
 
 ## Where files go
 

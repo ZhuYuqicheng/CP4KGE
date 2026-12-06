@@ -15,7 +15,9 @@ sets = cp.predict(cp.score(*model.batch("test", known=["train"])))  # [queries, 
 
 It loads 69 downloadable models of six kinds (DistMult, ComplEx, RESCAL, TransE, RotatE,
 ConvE), and it works on the logits of any other model: a tensor with one row per query
-and one column per entity.
+and one column per entity. For uncertain knowledge graphs, whose triples have a
+confidence, it loads 60 models (UKGE, PASSLEAF, BEUrRE) and gives prediction intervals for
+the confidence of a triple.
 
 **This branch rebuilds the library from scratch, one step at a time.** The previous
 version (library, tests, experiments, docs, results, training code) is in [old/](old/),

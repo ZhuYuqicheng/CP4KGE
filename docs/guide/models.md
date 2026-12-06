@@ -58,7 +58,8 @@ validation MRR that its checkpoint recorded when it was trained, to five digits:
 logits are those of LibKGE.
 
 The 60 models of uncertain knowledge graphs (UKGE, PASSLEAF, BEUrRE) predict the
-confidence of a triple, not a ranking of entities. They cannot be loaded yet.
+confidence of a triple, not a ranking of entities. {py:func}`cp4kge.load` loads them as
+a {py:class}`cp4kge.UncertainModel`, for prediction intervals: see [](intervals.md).
 
 A checkpoint that you trained with LibKGE loads in the same way, if it is of one of these
 kinds. For any other model, compute the logits with your own code and pass them to the

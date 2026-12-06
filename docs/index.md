@@ -30,6 +30,9 @@ sets = cp.predict(cp.score(*model.batch("test", known=["train"])))  # [queries, 
 - **Guarantees for groups of queries**: coverage over all queries, or for the queries of
   every relation, or of every direction; and CondKGCP, for groups of similar relations
   with smaller sets. See [](guide/groups.md).
+- **Prediction intervals** for the confidence of triples of uncertain knowledge graphs
+  (UnKGCP), with 60 downloadable models of UKGE, PASSLEAF and BEUrRE. See
+  [](guide/intervals.md).
 - **Evaluation** of coverage and set size, overall and per relation, without building
   the sets. See [](guide/evaluation.md).
 - **Low memory**: queries are processed a batch at a time, so a knowledge graph with many
@@ -58,6 +61,7 @@ guide/groups
 guide/evaluation
 guide/large-graphs
 guide/random-splits
+guide/intervals
 ```
 
 ```{toctree}
