@@ -13,7 +13,7 @@ the outputs of a real model (TransE on UMLS). It is live at
 | 09 to 11 | conformal prediction: from a ranking to a prediction set, and its coverage guarantee |
 | 12 | the size of a prediction set as the uncertainty of a query |
 | 13 to 15 | the two steps: calibration finds a threshold, set construction applies it |
-| 16 to 18 | the library: its components, backends and benchmark, and its use in code |
+| 16 to 18 | the library: its components, the models it takes and its benchmark, and its use in code |
 
 To run it locally, open `index.html` in a browser: the page needs no server, no build
 step and no network.
@@ -25,11 +25,12 @@ It loads no fonts, scripts or styles from other sites.
 |---|---|
 | `index.html` | the page: the text of the screens |
 | `story.css` | its styles |
-| `engine.js` | the conformal prediction of `src/kgcp` in JavaScript: the six nonconformity scores, split conformal prediction, metrics |
+| `engine.js` | the conformal prediction of `cp4kge` in JavaScript: the six nonconformity scores, split conformal prediction, metrics |
 | `story.js` | the numbers of the story, computed with the engine from the model file; the scroll driver |
 | `scenes.js` | the figures and their animations, one module per part of the story |
-| `data/sets-umls-transe.js` | what the model predicted, written by `scripts/export_demo.py` |
-| `data/benchmark.js` | the benchmark table of screen 17, written by the same script from `results/conformal/` |
+| `data/sets-umls-transe.js` | what the model predicted, written by `export.py` |
+| `data/benchmark.js` | the benchmark table of screen 17, written by the same script from `old/results/conformal/` |
+| `export.py` | writes `data/` and stamps the page (not part of the published page) |
 
 ## What it computes
 
@@ -39,28 +40,32 @@ opens: the rankings, the prediction sets (with the Softmax score, at 90% unless 
 moves the coverage level of screen 11), coverage and set size over 100 random calibration
 splits, calibration on only 10 or 100 queries, and Platt scaling on randomly generated
 negatives. Two things are not computed in the browser: the benchmark table, which comes
-from `results/conformal/`, and the counts in the text of screens 16 to 18.
+from `old/results/conformal/`, and the counts in the text of screens 16 to 18.
+
+The benchmark was run with the code before the rewrite of version 0.1.0 (in `old/`). The
+table of the page shows its link prediction part: the 45 tuned models of Nations, UMLS
+and Kinship and the 24 models of LibKGE, 69 models on seven datasets. Run again with
+`cp4kge` 0.1.0, the 45 tuned models give the same coverage and set sizes (Neg, MinMax,
+Softmax and Rank to six digits; APS and RAPS, which draw random numbers, within 0.4 of an
+entity), so the rows of these three datasets are unchanged; the models of LibKGE were
+not run again.
 
 ## The model
 
-`uv run scripts/export_demo.py` writes `data/` from `models/umls-transe/seed1.pt`: for
-every test query, the scores of all candidates as 16-bit floats, with the known answers of
-train and valid filtered out. The model is a TransE trained with
-[configs/umls-transe.yaml](../../configs/umls-transe.yaml). It is not one of the tuned
-models: it uses the Euclidean norm, so that the distances that the page draws are the
-distances of the model. To train it again and export the new checkpoint:
-
-```bash
-uv run scripts/download_data.py umls
-uv run kge start configs/umls-transe.yaml --folder runs/umls-transe --job.device cpu
-uv run scripts/export_demo.py --checkpoint runs/umls-transe/checkpoint_best.pt
-```
+`uv run demo/export.py` writes `data/` from `models/umls-transe/seed1.pt`: for every test
+query, the logits of all candidates as 16-bit floats, with the known answers of train and
+valid filtered out. It reads the model with `cp4kge.load` and UMLS from where
+`cp4kge download umls` stores it (or `--dataset-folder`). The model is a TransE trained
+with LibKGE and [old/configs/umls-transe.yaml](../old/configs/umls-transe.yaml). It is not
+one of the downloadable models, and its file is not in the repository: it uses the
+Euclidean norm, so that the distances that the page draws are the distances of the model.
+Training is not part of CP4KGE; the code before version 0.1.0, in `old/`, trained it.
 
 A retrained model is similar, not identical, so the numbers of the page change slightly.
 
-## Checked against kgcp
+## Checked against cp4kge
 
-The model file holds 12 reference results: the metrics that `kgcp` itself computed from
+The model file holds 12 reference results: the metrics that `cp4kge` itself computed from
 the exported numbers for a fixed calibration split (even rows calibrate, odd rows are
 tested), for each of the six scores at the coverage levels 90% and 80%. The engine
 recomputes them in the browser console:
@@ -69,20 +74,17 @@ recomputes them in the browser console:
 KGCP.verify(KGCP_DATA["sets-umls-transe"])
 ```
 
-- 10 results agree in every metric to nine digits.
-- APS and RAPS at 80% differ by less than 0.5%. These scores add up the probabilities of
-  the candidates ranked above. Candidates with equal scores, which 16-bit floats make
-  frequent, are ordered by their index in `engine.js` and in the order of `torch.sort` in
-  `kgcp`. With a stable sort on the Python side, the thresholds, coverage and set sizes are
-  identical.
+All 12 agree in every metric to nine digits.
 
-`tests/test_demo.py` checks that the files in `data/` are what the export script writes
-for the current code and results, so a change that alters them is noticed.
+`tests/test_demo.py` checks that `data/benchmark.js` is what the export script writes and
+that the counts above the table agree with it, that the page loads every data file, and
+that its addresses are stamped; and, where the model file and UMLS are downloaded, that
+`data/sets-umls-transe.js` is what the export writes with the current `cp4kge`.
 
 ## Working on it
 
 ```bash
-python3 -m http.server 8766 --directory docs/demo
+python3 -m http.server 8766 --directory demo
 ```
 
 serves the page at `http://localhost:8766/`.
@@ -93,7 +95,7 @@ has a new address. After changing a style, a script or a data file, stamp the pa
 (`tests/test_demo.py` checks that it is current); the export does it too:
 
 ```bash
-uv run scripts/export_demo.py --stamp
+uv run demo/export.py --stamp
 ```
 
 Until its scripts have run, the page shows nothing of the stage; if one of them fails, it
@@ -112,7 +114,7 @@ the files of the page into a clone of that repository (here next to this one), t
 and push there:
 
 ```bash
-rsync -a --delete --exclude README.md --exclude .DS_Store docs/demo/ ../ZhuYuqicheng.github.io/CP4KGE/
+rsync -a --delete --exclude README.md --exclude export.py --exclude __pycache__ --exclude .DS_Store demo/ ../ZhuYuqicheng.github.io/CP4KGE/
 ```
 
 GitHub Pages stays off in this repository: its own site would take the address
