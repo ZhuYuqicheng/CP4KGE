@@ -407,5 +407,5 @@ python benchmarks/summary.py
 ```
 
 `run.py` takes `--models` to run some models only, and `--task` and `--tasks` to share
-the models between jobs, as `benchmarks/slurm.sbatch` does on a Slurm cluster.
+the models between jobs, such as the tasks of a Slurm array job.
 `summary.py` writes the tables of this page from the result files.
