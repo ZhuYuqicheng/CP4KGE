@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- A benchmark of all 129 downloadable models on GPUs, with its scripts and results in
+  `benchmarks/`, and a page of its settings and results in the documentation.
+
 ## 0.1.1
 
 - The code before the rewrite of 0.1.0 is no longer in the repository (it was in `old/`).

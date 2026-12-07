@@ -69,6 +69,13 @@ guide/intervals
 ```
 
 ```{toctree}
+:caption: Benchmarks
+:maxdepth: 1
+
+benchmarks
+```
+
+```{toctree}
 :caption: Reference
 :maxdepth: 1
 
